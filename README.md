@@ -38,7 +38,9 @@
 
 1. **自动定位 Gopeed** —— 不写死 `D:\ai\gopeed`，从进程/注册表/PATH/常见路径/
    浅层扫描六级回退去找；端口也从「进程实际 LISTENING 的端口」里枚举，不硬编码 9999。
-2. **确实没装才提示下载** —— 定位失败才问用户，其它失败都是配置问题，有对应修复命令。
+2. **找不到路径先问人，不先劝装** —— 六级回退全落空时，问的是「你的 Gopeed 装在
+   哪个目录？或者你是从哪个地址下载的？」，拿到路径用 `--exe` 直接接上（传目录也行）。
+   只有用户明说「我没装」才给安装选项。
 3. **自动开启 MCP 连接** —— 自动 `PUT /api/v1/config` 打开 `api.enable` +
    `api.mcpEnable`，自动探测端点，自动写进 dsh / Claude Code / Claude Desktop /
    Cursor / VS Code 的 MCP 配置。
@@ -117,7 +119,7 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 |---|---|
 | 0 | 可用 |
 | 2 | 进程在跑但 MCP 没开 → 加 `--auto-enable`，或 `gopeed_enable_api.py --restart` |
-| 3 | **没装** → 这时才提示用户安装 |
+| 3 | **六级回退全落空** → 先问用户「装在哪 / 从哪下的」，拿到路径 `--exe` 接上；只有用户明说没装才给安装指引 |
 | 4 | 在跑但探不到端点 → 看 SKILL.md 的修复表 |
 | 5 | 目标端口被别的进程占了 → `--port 19999` |
 

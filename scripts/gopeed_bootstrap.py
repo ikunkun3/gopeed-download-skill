@@ -4,18 +4,23 @@
     python gopeed_bootstrap.py              # 自动定位 → 启动 → 探测 → 打印下一步
     python gopeed_bootstrap.py --json       # 机器可读
     python gopeed_bootstrap.py --no-start   # 只诊断，不启动进程
+    python gopeed_bootstrap.py --exe "D:\\Tools\\gopeed"        # 用户给了路径，直接接上
+    python gopeed_bootstrap.py --assume-not-installed           # 用户已确认没装，给安装指引
 
 退出码：
     0  端点可用，可以开始下载
     2  Gopeed 已找到但 MCP 没开（需要跑 gopeed_enable_api.py）
-    3  找不到 Gopeed 安装（需要用户下载，见下方 DOWNLOAD_HINT）
+    3  六级回退全落空 —— 默认**先问用户装在哪 / 从哪下的**（ASK_HINT），
+       拿到路径用 --exe 重跑即可；用户明说没装才给安装指引（--assume-not-installed）
     4  找到了、在跑，但所有端口都不应答（配置被改坏 / 被防火墙拦）
 
 ## 设计原则
 
-**先自动定位，找不到才问人。** 定位来源按可信度排序：
-运行中的进程 → Windows 注册表 → PATH → 常见安装路径 → 浅层扫描。
-只有全部落空才输出下载指引，不会一上来就让用户装东西。
+**先自动定位，找不到才问人；问的是「装在哪」，不是「要不要装」。**
+定位来源按可信度排序：
+环境变量 → 运行中的进程 → Windows 注册表 → PATH → 常见安装路径 → 浅层扫描。
+六级全落空时，用户很可能只是装在非常规目录（U 盘、绿色版、别的盘），
+这时最有用的信息是他手上的那个路径或下载地址，而不是一句「要不要装」。
 """
 
 from __future__ import annotations
@@ -30,23 +35,51 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import gopeed_common as gc
 
+ASK_HINT = """
+自动定位没找到 Gopeed。**先问用户一句，别急着让他装**：
+
+    你的 Gopeed 装在哪个目录？或者你是从哪个地址下载的？
+    把那个路径 / 链接发我，我直接接上去。
+
+用户给出的三种回答，对应三种接法：
+
+| 用户给的东西 | 接法 |
+|---|---|
+| 安装目录，如 D:\\Tools\\gopeed | `--exe "D:\\Tools\\gopeed"`（传目录也行，脚本自己找 exe） |
+| 可执行文件全路径 | `--exe "D:\\Tools\\gopeed\\gopeed.exe"` |
+| 下载页链接 / 网盘链接 | 先照链接下下来，解压后用上面的 `--exe` 指过去 |
+
+拿到路径后立刻跑：
+
+    python scripts/gopeed_bootstrap.py --exe "<用户给的路径>"
+
+成功就长期记住，下次不用再问：
+
+    setx GOPEED_HOME "<安装目录>"          # Windows，重开终端生效
+    export GOPEED_HOME="<安装目录>"         # macOS / Linux
+
+只有用户明确说「我没装 / 你帮我装」时，才给下面的安装选项。
+""".strip()
+
 DOWNLOAD_HINT = """
-找不到本机的 Gopeed 安装。三个选择，按顺序试：
+这台机器上确实没有 Gopeed。两条路：
 
-1) 便携版（推荐，无需安装）
-   https://github.com/GopeedLab/gopeed/releases/latest
-   下载 gopeed-v*-windows-amd64.zip，解压到任意目录，
-   然后设置环境变量指向它：
-       setx GOPEED_HOME "D:\\Tools\\gopeed"
-   或直接重跑：
-       python scripts/gopeed_bootstrap.py --exe "D:\\Tools\\gopeed\\gopeed.exe"
+A. 用户手上有安装包 / 已经下过 —— 让他给路径，用 --exe 接上
+      python scripts/gopeed_bootstrap.py --exe "<安装目录或 gopeed.exe>"
 
-2) 包管理器
-   winget install GopeedLab.Gopeed
-   scoop install gopeed
+B. 让用户装一个（这是唯一该主动提安装的场景）
 
-3) macOS
-   brew install --cask gopeed
+   1) 便携版（推荐，无需安装、无需管理员）
+      https://github.com/GopeedLab/gopeed/releases/latest
+      下 gopeed-v*-windows-amd64.zip → 解压到 D:\\ai\\gopeed
+      然后：python scripts/gopeed_bootstrap.py --exe "D:\\ai\\gopeed"
+
+   2) 包管理器
+      winget install GopeedLab.Gopeed
+      scoop install gopeed
+
+   3) macOS
+      brew install --cask gopeed
 
 装好之后重跑本脚本，它会自动认出来。
 """.strip()
@@ -185,6 +218,11 @@ def main() -> int:
         help="端点不可用时自动开 API/MCP 并重启（默认只给指引）",
     )
     ap.add_argument("--port", type=int, default=9999, help="--auto-enable 时用的端口")
+    ap.add_argument(
+        "--assume-not-installed",
+        action="store_true",
+        help="用户已确认「我没装」，直接给安装指引（默认是先问路径）",
+    )
     ap.add_argument("--version", action="version", version=f"gopeed-skill {gc.version()}")
     args = ap.parse_args()
 
@@ -198,10 +236,24 @@ def main() -> int:
             say(f"[warn] --exe 指向的路径不是 Gopeed：{args.exe}（继续用自动探测结果）")
 
     if not info["found"]:
+        # 找不到 ≠ 没装。先问用户装在哪 / 从哪下的，拿到路径用 --exe 接上；
+        # 只有用户明说「我没装」才给安装指引。
+        hint = DOWNLOAD_HINT if args.assume_not_installed else ASK_HINT
         if args.json:
-            print(json.dumps({"ok": False, "reason": "not-installed"}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "reason": "not-installed" if args.assume_not_installed else "need-path",
+                        "ask": None if args.assume_not_installed else ASK_HINT,
+                        "hint": hint,
+                        "retry": 'python scripts/gopeed_bootstrap.py --exe "<用户给的路径>"',
+                    },
+                    ensure_ascii=False,
+                )
+            )
         else:
-            print(DOWNLOAD_HINT)
+            print(hint)
         return 3
 
     say(f"安装目录 : {info['home']}   (来源: {info['source']})")

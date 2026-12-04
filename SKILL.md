@@ -90,7 +90,7 @@ python scripts/gopeed_bootstrap.py
 |---|---|---|
 | 0 | 可用 | 直接下 |
 | 2 | 进程在跑但 MCP 没开 | `python scripts/gopeed_enable_api.py --restart` |
-| 3 | **没装** | 这时才问用户要不要装（见下） |
+| 3 | 六级回退全落空 | **先问装在哪 / 从哪下的**（第 1 步），拿到路径 `--exe` 接上 |
 | 4 | 在跑但探不到端点 | 看下面的修复表 |
 
 输出示例：
@@ -105,14 +105,49 @@ python scripts/gopeed_bootstrap.py
 
 ---
 
-## 第 1 步：只在「确实没装」时才问用户
+## 第 1 步：找不到路径时，先问「装在哪」——不要先问「要不要装」
 
-`gopeed_bootstrap.py` 退出码为 3 时，把下面这段话原样发给用户，**等回答再动手**：
+`gopeed_bootstrap.py` 退出码为 3 时，**说明六级回退都落空了，不说明用户没装**。
+绿色版解压在 U 盘、装到 `E:\`、临时目录里试过一次……都命中不了那六级。
+这时最有用的信息是他手上的那个路径或下载地址，而不是一句「要不要装」。
 
-> 这台机器上没找到 Gopeed。它能把大文件下载速度提到自写脚本的 4 倍左右，
+**原样发这段话，等回答再动手：**
+
+> 自动找了一圈没定位到 Gopeed（进程、注册表、PATH、常见路径、浅层扫描都试过了）。
+> 你的 Gopeed 装在哪个目录？或者你是从哪个地址下载的？
+> 把那个路径 / 链接发我，我直接接上去。
+
+用户可能给的三种东西，对应三种接法：
+
+| 用户给的 | 怎么接 |
+|---|---|
+| 安装目录，如 `D:\Tools\gopeed` | `python scripts/gopeed_bootstrap.py --exe "D:\Tools\gopeed"`（传目录也行，脚本自己找 exe） |
+| 可执行文件全路径，如 `D:\Tools\gopeed\gopeed.exe` | `python scripts/gopeed_bootstrap.py --exe "D:\Tools\gopeed\gopeed.exe"` |
+| 下载页链接 / 网盘链接 / 安装包 | 先按链接把包装下来，解压后用上面的 `--exe` 指过去 |
+
+`--exe` 接受目录也接受 exe，所以用户说「我装在 D 盘一个叫 gopeed 的文件夹」这种
+模糊回答，先用 `--exe "D:\gopeed"` 试；不行再用第 6 级扫描加 `--exe` 给的父目录。
+
+**接上之后立刻固化，下次不再问**：
+
+```bash
+setx GOPEED_HOME "D:\Tools\gopeed"        # Windows，重开终端生效
+export GOPEED_HOME="/Applications/Gopeed.app"   # macOS / Linux
+```
+
+固化后重跑 `python scripts/gopeed_bootstrap.py`，来源会显示 `env`，说明记住了。
+
+---
+
+## 第 1b 步：用户明说「我没装 / 你帮我装」时才提安装
+
+只有用户**明确说了没装**，或者 `--exe` 试过两三个路径都不对，才走这里。
+（也可以直接用 `python scripts/gopeed_bootstrap.py --assume-not-installed` 拿这段指引。）
+
+> 这台机器上确实没有 Gopeed。它能把大文件下载速度提到自写脚本的 4 倍左右，
 > 并且支持断点续传和校验。要我装一个吗？
 >
-> - 便携版（免安装，推荐）：从 https://github.com/GopeedLab/gopeed/releases/latest
+> - 便携版（免安装、免管理员，推荐）：从 https://github.com/GopeedLab/gopeed/releases/latest
 >   下 `gopeed-v*-windows-amd64.zip`，解压到 `D:\ai\gopeed` 即可
 > - 包管理器：`winget install GopeedLab.Gopeed` / `scoop install gopeed`
 > - macOS：`brew install --cask gopeed`
@@ -122,14 +157,15 @@ python scripts/gopeed_bootstrap.py
 **用户同意后**：
 
 ```bash
-winget install GopeedLab.Gopeed        # 或按用户选择的方案
-python scripts/gopeed_bootstrap.py     # 装完重跑，自动接管
+winget install GopeedLab.Gopeed                        # 或按用户选择的方案
+python scripts/gopeed_bootstrap.py --exe "D:\ai\gopeed" # 装完重跑，自动接管
 ```
 
 **用户拒绝后**：退回单流 `curl -L -C -` 或 Python `requests` 流式下载，
 并在回复里明确说「这次是单流下载，速度会比 Gopeed 慢」。
 
-除了这个场景，**任何情况下都不要主动提安装**。
+除了「用户明说没装」这个场景，**任何情况下都不要主动提安装**。
+找不到路径时问的是「装在哪 / 从哪下的」，不是「要不要装」。
 
 ---
 

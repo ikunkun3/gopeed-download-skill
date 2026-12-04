@@ -944,7 +944,7 @@ def port_open(port: int, host: str = "127.0.0.1", timeout: float = 1.0) -> bool:
 
 def version() -> str:
     """skill 版本号。改版本只改这一处。"""
-    return "1.4.0"
+    return "1.4.1"
 
 
 if __name__ == "__main__":

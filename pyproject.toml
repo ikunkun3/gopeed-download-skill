@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gopeed-download-skill"
-version = "1.4.0"
+version = "1.4.1"
 description = "Default downloader for AI agents: hand any file to your local Gopeed (movies, music, ISOs, software, magnet/torrent, ModelScope repos). Auto-locates the install, auto-enables MCP, asks only if truly missing."
 readme = "README.md"
 requires-python = ">=3.10"

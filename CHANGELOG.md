@@ -1,244 +1,141 @@
-# Changelog
+﻿# Changelog
 
-本项目的所有重要变更都记录在这里。格式参考
-[Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
-版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+鏈」鐩殑鎵€鏈夐噸瑕佸彉鏇撮兘璁板綍鍦ㄨ繖閲屻€傛牸寮忓弬鑰?[Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)锛?鐗堟湰鍙烽伒寰?[璇箟鍖栫増鏈琞(https://semver.org/lang/zh-CN/)銆?
+## [1.4.1] - 2025-12-04
 
+銆屾壘涓嶅埌涓嶇瓑浜庢病瑁呫€嶁€斺€?杩欎竴鐗堝彧鏀逛竴浠朵簨锛?*鍏骇鍥為€€鍏ㄨ惤绌烘椂锛屽厛闂矾寰勶紝涓嶅厛鍔濊**銆?
+涔嬪墠鐨?`閫€鍑虹爜 3` 涓€寰嬫墦鍗?`DOWNLOAD_HINT`锛堛€屼笁涓€夋嫨锛屾寜椤哄簭璇曘€? winget/scoop/brew锛夛紝
+浜庢槸鏈€甯歌鐨勬儏褰⑩€斺€旂敤鎴锋妸缁胯壊鐗堣В鍘嬪湪 `E:\` 鎴?U 鐩樹笂锛屾濂借惤鍦ㄥ叚绾т箣澶栤€斺€?琚綋鎴愩€屾病瑁呫€嶏紝AI 涓€涓婃潵灏卞姖浜洪噸鏂拌涓€涓€傝浜嗕篃鐧借锛岀湡姝ｇ殑闂鏄矾寰勬病鍛婅瘔瀹冦€?
+### 鍙樻洿
+
+- **閫€鍑虹爜 3 鐨勮涔変粠銆屾病瑁呫€嶆敼鎴愩€屾病瀹氫綅鍒般€?*銆傞粯璁よ緭鍑?`ASK_HINT`锛?
+  > 鑷姩鎵句簡涓€鍦堟病瀹氫綅鍒?Gopeed锛堣繘绋嬨€佹敞鍐岃〃銆丳ATH銆佸父瑙佽矾寰勩€佹祬灞傛壂鎻忛兘璇曡繃浜嗭級銆?  > 浣犵殑 Gopeed 瑁呭湪鍝釜鐩綍锛熸垨鑰呬綘鏄粠鍝釜鍦板潃涓嬭浇鐨勶紵
+  > 鎶婇偅涓矾寰?/ 閾炬帴鍙戞垜锛屾垜鐩存帴鎺ヤ笂鍘汇€?
+- **`--assume-not-installed`**锛氬彧鏈夌敤鎴锋槑璇淬€屾垜娌¤ / 浣犲府鎴戣銆嶆椂鎵嶅姞杩欎釜鍙傛暟锛?  鎷垮埌鏃х殑 `DOWNLOAD_HINT`锛堝惈 winget / scoop / brew / 渚挎惡鐗堥摼鎺ワ級銆?- **`--json` 鐨?reason 鍒嗘垚 `need-path` 涓?`not-installed`**锛屽苟鏂板 `ask` 瀛楁
+  锛堢洿鎺ュ氨鏄鍙戠敤鎴风殑閭ｆ璇濓級涓?`retry` 瀛楁锛堟嬁鍒拌矾寰勫悗璇ヨ窇鐨勫懡浠わ級锛?  璁?agent 涓嶇敤鑷繁鎷煎瓧绗︿覆銆?- 鐢ㄦ埛缁欑殑涓夌被鍥炵瓟鍚勬湁鎺ユ硶锛屽啓杩?`ASK_HINT` 鐨勮〃閲岋細瀹夎鐩綍 鈫?`--exe "<鐩綍>"`
+  锛堣剼鏈嚜宸辨壘 exe锛夈€乪xe 鍏ㄨ矾寰?鈫?`--exe "<...gopeed.exe>"`銆佷笅杞介摼鎺?鈫?  鍏堜笅涓嬫潵瑙ｅ帇鍐?`--exe`銆傛帴涓婂悗鐢?`setx GOPEED_HOME` 鍥哄寲锛屼笅娆℃潵婧愭樉绀?`env`銆?
+### 璇存槑
+
+瀹氫綅閫昏緫銆佸惎鍔ㄩ€昏緫銆丮CP 寮€鍏炽€?4 涓绾跨敤渚嬪叏閮ㄦ湭鍔?鈥斺€?琛屼负涓?1.4.0 涓€鑷达紝
+鍙湁銆屾壘涓嶅埌銆嶉偅涓€鍒昏鐨勮瘽鍙樹簡銆?
 ## [1.4.0] - 2025-12-04
 
-「它不只是个下模型的工具」—— 这一版主要改的是**它什么时候该被想起来**，
-顺带补了一个下种子时绕不开的开关。
+銆屽畠涓嶅彧鏄釜涓嬫ā鍨嬬殑宸ュ叿銆嶁€斺€?杩欎竴鐗堜富瑕佹敼鐨勬槸**瀹冧粈涔堟椂鍊欒琚兂璧锋潵**锛?椤哄甫琛ヤ簡涓€涓笅绉嶅瓙鏃剁粫涓嶅紑鐨勫紑鍏炽€?
+涔嬪墠鐨?description 鍐欑殑鏄€岀敤鏈満 Gopeed 褰撲笅杞藉櫒鈥︹€﹀苟浠庨瓟濉旂ぞ鍖烘媺妯″瀷銆嶏紝
+缁撴灉鍙湁鏄庣‘璇翠簡銆実opeed銆嶆垨銆岄瓟濉?ModelScope銆嶇殑鍦烘櫙鎵嶄細鍛戒腑銆傜敤鎴疯
+銆屽府鎴戜笅涓數褰便€嶃€屼笅杩欎釜纾佸姏銆嶃€屼笅涓?Windows 闀滃儚銆嶆椂锛孉I 鏍规湰鎯充笉璧疯繖涓?skill 瀛樺湪锛岃浆澶村幓鍐?`requests` 寰幆鎴栬€呰鐢ㄦ埛鑷繁鐐规祻瑙堝櫒銆?
+### 鍙樻洿
 
-之前的 description 写的是「用本机 Gopeed 当下载器……并从魔塔社区拉模型」，
-结果只有明确说了「gopeed」或「魔塔/ModelScope」的场景才会命中。用户说
-「帮我下个电影」「下这个磁力」「下个 Windows 镜像」时，AI 根本想不起这个
-skill 存在，转头去写 `requests` 循环或者让用户自己点浏览器。
+- **description 閲嶅啓涓恒€岄粯璁や笅杞藉櫒銆嶅畾浣?*銆傝Е鍙戣瘝浠?5 鏉℃墿鍒拌鐩栧叏閮ㄤ笅杞?  鎰忓浘锛氫笅杞?涓嬩釜/甯垜涓?鎴戣涓?寮勪笅鏉?瀛樺埌鏈湴/鎷変笅鏉?鎵掍笅鏉ワ紝浠ュ強褰辫
+  锛堢數褰?鐢佃鍓?鐣墽/鍔ㄦ极/缁艰壓/绾綍鐗囷級銆侀煶涔愶紙涓撹緫/鏃犳崯/MV锛夈€佽蒋浠跺畨瑁呭寘銆?  娓告垙銆両SO 绯荤粺闀滃儚銆佺數瀛愪功/PDF銆佹暟鎹泦銆丄I 妯″瀷锛坓guf/safetensors/ckpt/
+  onnx锛夈€佺綉鐩樼洿閾俱€丠TTP/FTP 鐩撮摼銆佺鍔?magnet銆丅T 绉嶅瓙 .torrent銆乪d2k銆?  涓嫳鍙岃閮藉啓浜嗭紙download / grab this / fetch this file / pull this repo锛夈€?  鏈熬鍔犱簡涓€鍙ュ弽鍚戠害鏉燂細銆屼笉瑕佽嚜宸卞啓 requests/fetch 寰幆銆佷笉瑕佺敤 curl -O
+  鍗曟祦纭媺銆佷笉瑕佽鐢ㄦ埛鎵嬪姩鍘绘祻瑙堝櫒鐐逛笅杞姐€嶃€?- **SKILL.md 鏂板銆屼粈涔堣璧拌繖閲屻€嶇被鍨嬭〃**锛? 绫伙紝鍚奖瑙?闊充箰/娓告垙/绯荤粺闀滃儚锛夛紝
+  骞跺啓鏄庡敮涓€涓嶈蛋鐨勪袱绉嶆儏鍐碉細闇€瑕佺櫥褰曟€?楠岃瘉鐮佺殑椤甸潰銆佸嚑 KB 鐨勭函鏂囨湰銆?- **鏂板绗?5 鏉￠搧寰嬶細鐢ㄦ埛鍙粰鐗囧悕/姝屽悕/杞欢鍚嶆椂锛屽厛鍘绘壘閾炬帴锛屼笉瑕佺┖鎵嬮棶銆?*
+  褰辫鎸夈€岀墖鍚?+ 骞翠唤 + 鍒嗚鲸鐜?+ 纾佸姏銆嶆悳 BT 绱㈠紩绔欐寫鍋氱澶氱殑锛涜蒋浠?闀滃儚鍘?  瀹樼綉鎴?GitHub Releases 鎷跨洿閾撅紝涓嶇敤绗笁鏂归噸鎵撳寘锛涙ā鍨嬭蛋 HF LFS 鐩撮摼鎴栭瓟濉斻€?  纭疄鎵句笉鍒版墠鍥炴姤銆屾病鎵惧埌鍙笅鐨勬簮銆嶏紝骞惰鏄庤瘯杩囧摢浜涘叧閿瘝銆?- **README 棣栨鏀规垚銆岃 AI 鎶婁笅杞戒氦缁欐湰鏈?Gopeed銆?*锛岃ˉ銆岃兘涓嬩粈涔堛€? 琛岃〃
+  鍜屻€屽彧缁欎簡鐗囧悕娌＄粰閾炬帴鎬庝箞鍔炪€嶄竴鑺傘€?- `pyproject.toml` description/keywords 鍚屾鏀惧锛堝姞 magnet銆乼orrent銆?  huggingface銆乵ovies銆乮so銆乧laude銆乧ursor銆亀indsurf锛夈€?
+### 璇存槑
 
-### 变更
+瀹氫綅銆佸紑 MCP銆侀€€鍑虹爜璇箟銆?4 涓绾跨敤渚嬨€丆I 鍏ㄩ儴鏈姩 鈥斺€?琛屼负涓?1.3.0 涓€鑷淬€?
+### 鏂板
 
-- **description 重写为「默认下载器」定位**。触发词从 5 条扩到覆盖全部下载
-  意图：下载/下个/帮我下/我要下/弄下来/存到本地/拉下来/扒下来，以及影视
-  （电影/电视剧/番剧/动漫/综艺/纪录片）、音乐（专辑/无损/MV）、软件安装包、
-  游戏、ISO 系统镜像、电子书/PDF、数据集、AI 模型（gguf/safetensors/ckpt/
-  onnx）、网盘直链、HTTP/FTP 直链、磁力 magnet、BT 种子 .torrent、ed2k。
-  中英双语都写了（download / grab this / fetch this file / pull this repo）。
-  末尾加了一句反向约束：「不要自己写 requests/fetch 循环、不要用 curl -O
-  单流硬拉、不要让用户手动去浏览器点下载」。
-- **SKILL.md 新增「什么该走这里」类型表**（8 类，含影视/音乐/游戏/系统镜像），
-  并写明唯一不走的两种情况：需要登录态/验证码的页面、几 KB 的纯文本。
-- **新增第 5 条铁律：用户只给片名/歌名/软件名时，先去找链接，不要空手问。**
-  影视按「片名 + 年份 + 分辨率 + 磁力」搜 BT 索引站挑做种多的；软件/镜像去
-  官网或 GitHub Releases 拿直链，不用第三方重打包；模型走 HF LFS 直链或魔塔。
-  确实找不到才回报「没找到可下的源」，并说明试过哪些关键词。
-- **README 首段改成「让 AI 把下载交给本机 Gopeed」**，补「能下什么」8 行表
-  和「只给了片名没给链接怎么办」一节。
-- `pyproject.toml` description/keywords 同步放宽（加 magnet、torrent、
-  huggingface、movies、iso、claude、cursor、windsurf）。
-
-### 说明
-
-定位、开 MCP、退出码语义、44 个离线用例、CI 全部未动 —— 行为与 1.3.0 一致。
-
-### 新增
-
-- **`gopeed_dl.py create --select 0,2,5`**。下种子/磁力时最常见的需求是
-  「只要正片，不要样片和 NFO」，而 `opts.selectFiles` 之前只能手搓 JSON。
-  现在传逗号分隔的索引（来自 `resolve` 输出里的 `files[].index`）即可：
+- **`gopeed_dl.py create --select 0,2,5`**銆備笅绉嶅瓙/纾佸姏鏃舵渶甯歌鐨勯渶姹傛槸
+  銆屽彧瑕佹鐗囷紝涓嶈鏍风墖鍜?NFO銆嶏紝鑰?`opts.selectFiles` 涔嬪墠鍙兘鎵嬫悡 JSON銆?  鐜板湪浼犻€楀彿鍒嗛殧鐨勭储寮曪紙鏉ヨ嚜 `resolve` 杈撳嚭閲岀殑 `files[].index`锛夊嵆鍙細
 
   ```bash
   python scripts/gopeed_dl.py resolve "magnet:?xt=urn:btih:..."
   python scripts/gopeed_dl.py create "magnet:?xt=urn:btih:..." --select 0,2,5
   ```
 
-  索引写错（非整数）会在建任务前就返回 1，不会发一个注定被 schema 拒的请求。
-
-- **SKILL.md 新增 3d 节「只给了名字，没给链接」**。这是最常用的入口，之前
-  没写怎么找源。现在给了：影视/音乐的搜索关键词组合与挑选原则（做种数优先、
-  整季包优先、`中字`/`国粤双语` 怎么写进关键词）、软件/镜像只从官方发布页
-  拿直链、GitHub Releases 用 API 取 `browser_download_url`、HuggingFace 的
-  `resolve/main` 直链与 `hf-mirror.com` 镜像。最后一条硬约束：**找不到就说
-  找不到，不要编磁力哈希**——无效哈希会建出永远 0% 的任务。
-
-- **README 加「说这些话它就会动」触发词对照表**，把 `description` 里的
-  10 类触发词摊开给人看。
-
+  绱㈠紩鍐欓敊锛堥潪鏁存暟锛変細鍦ㄥ缓浠诲姟鍓嶅氨杩斿洖 1锛屼笉浼氬彂涓€涓敞瀹氳 schema 鎷掔殑璇锋眰銆?
+- **SKILL.md 鏂板 3d 鑺傘€屽彧缁欎簡鍚嶅瓧锛屾病缁欓摼鎺ャ€?*銆傝繖鏄渶甯哥敤鐨勫叆鍙ｏ紝涔嬪墠
+  娌″啓鎬庝箞鎵炬簮銆傜幇鍦ㄧ粰浜嗭細褰辫/闊充箰鐨勬悳绱㈠叧閿瘝缁勫悎涓庢寫閫夊師鍒欙紙鍋氱鏁颁紭鍏堛€?  鏁村鍖呬紭鍏堛€乣涓瓧`/`鍥界菠鍙岃` 鎬庝箞鍐欒繘鍏抽敭璇嶏級銆佽蒋浠?闀滃儚鍙粠瀹樻柟鍙戝竷椤?  鎷跨洿閾俱€丟itHub Releases 鐢?API 鍙?`browser_download_url`銆丠uggingFace 鐨?  `resolve/main` 鐩撮摼涓?`hf-mirror.com` 闀滃儚銆傛渶鍚庝竴鏉＄‖绾︽潫锛?*鎵句笉鍒板氨璇?  鎵句笉鍒帮紝涓嶈缂栫鍔涘搱甯?*鈥斺€旀棤鏁堝搱甯屼細寤哄嚭姘歌繙 0% 鐨勪换鍔°€?
+- **README 鍔犮€岃杩欎簺璇濆畠灏变細鍔ㄣ€嶈Е鍙戣瘝瀵圭収琛?*锛屾妸 `description` 閲岀殑
+  10 绫昏Е鍙戣瘝鎽婂紑缁欎汉鐪嬨€?
 ## [1.3.0] - 2025-12-04
 
-「别把失败伪装成成功」—— 这一版专治两类问题：一种会让你以为下载开始了，
-其实一个文件都没动；另一种会在你改了个端口之后突然连不上，报错信息还完全
-指错方向。
+銆屽埆鎶婂け璐ヤ吉瑁呮垚鎴愬姛銆嶁€斺€?杩欎竴鐗堜笓娌讳袱绫婚棶棰橈細涓€绉嶄細璁╀綘浠ヤ负涓嬭浇寮€濮嬩簡锛?鍏跺疄涓€涓枃浠堕兘娌″姩锛涘彟涓€绉嶄細鍦ㄤ綘鏀逛簡涓鍙ｄ箣鍚庣獊鐒惰繛涓嶄笂锛屾姤閿欎俊鎭繕瀹屽叏
+鎸囬敊鏂瑰悜銆?
+### 淇
 
-### 修复
+- **鎺㈡祴浼氭薄鏌撴寮忕殑 MCP session锛堟渶涓ラ噸锛?*銆俙probe()` 姣忚瘯涓€涓鍙ｏ紝閮戒細
+  浠庡搷搴斿ご閲屾嬁鍒伴偅涓鍙ｇ殑 `Mcp-Session-Id` 骞跺瓨杩涙ā鍧楃骇鍙橀噺銆傛帰娴嬬殑鏈€鍚庝竴涓?  绔彛寰€寰€鏄敊鐨勶紝瀹冪暀涓嬬殑 session 瑕嗙洊鎺夌湡姝ｅ湪鐢ㄧ殑閭ｄ釜锛屼箣鍚庢瘡娆?  `tools/call` 閮藉甫閿?id 鈫?`HTTP Error 400: Bad Request`锛岃€屾姤閿欓噷娌℃湁涓€涓瓧
+  鎻愬埌 session銆傜幇鍦?`rpc()` 鍔犱簡 `store_session` 鍙傛暟锛宍probe()` 浼?`False`銆?- **session 杩囨湡鍚庢棤娉曡嚜鎰?*銆傛柊澧?`reset_session()` 涓?`ensure_session()`锛?  `call_tool()` 閬囧埌 400 / 404 鏃跺厛閲嶇疆鍐嶈ˉ涓€娆?initialize 鎻℃墜閲嶈瘯锛岃€屼笉鏄?  涓€寰嬮噸鏂版壂绔彛锛堟壂瀹岃繕鏄敊鐨勶級銆傜鐐瑰け鏁堬紙`URLError` 绛夛級鎵嶈蛋閲嶆柊鍙戠幇銆?- **`stop()` 鍦?Linux / macOS 涓婃槸鐩存帴 SIGKILL**銆侴opeed 鐢?bbolt 瀛樹换鍔★紝
+  纭潃浼氱暀涓嬫湭鎻愪氦浜嬪姟锛屼笅娆″惎鍔ㄥ彲鑳戒涪閰嶇疆銆傜幇鍦ㄥ厛 SIGTERM锛?5 绉掓病閫€鎵?  SIGKILL锛沇indows 鐨?`taskkill` 琛ヤ簡 `/T` 杩炲瓙杩涚▼涓€璧锋敹銆?- **`configured_ports` 婕忔帀闈?loopback 鐨勭粦瀹氬湴鍧€**銆傚湪 GUI 閲屽嬀浜嗐€屽厑璁稿眬鍩熺綉
+  璁块棶銆嶅悗 `address` 浼氬彉鎴?`0.0.0.0:9999`锛屾棫姝ｅ垯鍙 `127.0.0.1`锛屽€欓€夌鍙?  鍒楄〃鐩存帴绌烘帀銆傜幇鍦ㄤ篃璁?`0.0.0.0` / `localhost` / `[::1]`銆?- **榄斿鍒嗘敮鍥為€€鍙敼浜嗕竴鍗婏紙闅愯斀锛?*銆俙list_files()` 鍐呴儴浼氭妸 `master` 鍥為€€鎴?  `main`锛屼絾涓嬭浇 URL 鐢ㄧ殑鏄皟鐢ㄦ柟浼犺繘鏉ョ殑 `rev` 鈥斺€?娓呭崟鏉ヨ嚜 `main`銆乁RL 鎸囧悜
+  `master`锛屼簬鏄瘡涓枃浠堕兘 404锛岃€?*寤轰换鍔″叏閮ㄦ垚鍔?*锛岀湅璧锋潵鍍忓湪涓嬭浇銆?  鏂板 `resolve_rev()`锛屽湪 `main()` 閲屽厛鎶婂垎鏀畾姝伙紝鍒楃洰褰曞拰鎷?URL 鐢ㄥ悓涓€涓€?- **`gopeed_dl.py create` 寤轰换鍔¤ schema 鎷掔粷浠?exit 0**銆傜幇鍦ㄨ繑鍥?1锛?  鎵归噺鑴氭湰 / CI 涓嶄細鍐嶆妸銆屾病寤烘垚銆嶅綋鎴愩€屽缓鎴愪簡銆嶃€?- **榄斿 files API 鎾?429 灏辨暣涓腑鏂?*銆俙_get_json()` 鍔犳寚鏁伴€€閬匡紙429 / 5xx /
+  鐬椂缃戠粶閿欒閲嶈瘯 2 娆★級锛岄€掑綊鍒楀嚑鍗佷釜瀛愮洰褰曟椂涓嶅啀涓€鎾炲氨姝汇€?- `gopeed_dl.py` / `gopeed_modelscope.py` 鎵撳嵃浠诲姟 id 鏀圭敤 `gc.task_id()`锛?  鎷夸笉鍒版椂鎵?`-` 鑰屼笉鏄?`None`銆?
+### 鍙樻洿
 
-- **探测会污染正式的 MCP session（最严重）**。`probe()` 每试一个端口，都会
-  从响应头里拿到那个端口的 `Mcp-Session-Id` 并存进模块级变量。探测的最后一个
-  端口往往是错的，它留下的 session 覆盖掉真正在用的那个，之后每次
-  `tools/call` 都带错 id → `HTTP Error 400: Bad Request`，而报错里没有一个字
-  提到 session。现在 `rpc()` 加了 `store_session` 参数，`probe()` 传 `False`。
-- **session 过期后无法自愈**。新增 `reset_session()` 与 `ensure_session()`：
-  `call_tool()` 遇到 400 / 404 时先重置再补一次 initialize 握手重试，而不是
-  一律重新扫端口（扫完还是错的）。端点失效（`URLError` 等）才走重新发现。
-- **`stop()` 在 Linux / macOS 上是直接 SIGKILL**。Gopeed 用 bbolt 存任务，
-  硬杀会留下未提交事务，下次启动可能丢配置。现在先 SIGTERM，15 秒没退才
-  SIGKILL；Windows 的 `taskkill` 补了 `/T` 连子进程一起收。
-- **`configured_ports` 漏掉非 loopback 的绑定地址**。在 GUI 里勾了「允许局域网
-  访问」后 `address` 会变成 `0.0.0.0:9999`，旧正则只认 `127.0.0.1`，候选端口
-  列表直接空掉。现在也认 `0.0.0.0` / `localhost` / `[::1]`。
-- **魔塔分支回退只改了一半（隐蔽）**。`list_files()` 内部会把 `master` 回退成
-  `main`，但下载 URL 用的是调用方传进来的 `rev` —— 清单来自 `main`、URL 指向
-  `master`，于是每个文件都 404，而**建任务全部成功**，看起来像在下载。
-  新增 `resolve_rev()`，在 `main()` 里先把分支定死，列目录和拼 URL 用同一个。
-- **`gopeed_dl.py create` 建任务被 schema 拒绝仍 exit 0**。现在返回 1，
-  批量脚本 / CI 不会再把「没建成」当成「建成了」。
-- **魔塔 files API 撞 429 就整个中断**。`_get_json()` 加指数退避（429 / 5xx /
-  瞬时网络错误重试 2 次），递归列几十个子目录时不再一撞就死。
-- `gopeed_dl.py` / `gopeed_modelscope.py` 打印任务 id 改用 `gc.task_id()`，
-  拿不到时打 `-` 而不是 `None`。
-
-### 变更
-
-- `version()` 从 `1.2.0` → `1.3.0`。
-- 测试从 41 个增加到 44 个（补了通配绑定地址、`localhost` / IPv6 回环两条
-  `configured_ports` 回归，以及 macOS `.app` 包路径一条）。
-- 新增 `tests/simulate_posix.py`：在 Windows 上把 `IS_WIN` / `IS_MAC` 改成
-  `False` 再跑同一批用例，`--both` 会把 Linux 和 macOS 两个分支都跑一遍。
-  起因是 v1.3.0 推上去之后 CI 的 6 个 Windows job 全绿、6 个 ubuntu/macos job
-  全红 —— 一条测试写死了 `gopeed.exe`，而 `_exe_names()` 在 POSIX 上返回
-  `gopeed`。本地跑这个脚本就能提前发现，不用等 CI。
-- CI 加 `concurrency`（`group: ci-${{ github.ref }}`, `cancel-in-progress: true`）。
-  连推两个 commit 就堆了 26 个 job，runner 紧张时要排很久。
-
+- `version()` 浠?`1.2.0` 鈫?`1.3.0`銆?- 娴嬭瘯浠?41 涓鍔犲埌 44 涓紙琛ヤ簡閫氶厤缁戝畾鍦板潃銆乣localhost` / IPv6 鍥炵幆涓ゆ潯
+  `configured_ports` 鍥炲綊锛屼互鍙?macOS `.app` 鍖呰矾寰勪竴鏉★級銆?- 鏂板 `tests/simulate_posix.py`锛氬湪 Windows 涓婃妸 `IS_WIN` / `IS_MAC` 鏀规垚
+  `False` 鍐嶈窇鍚屼竴鎵圭敤渚嬶紝`--both` 浼氭妸 Linux 鍜?macOS 涓や釜鍒嗘敮閮借窇涓€閬嶃€?  璧峰洜鏄?v1.3.0 鎺ㄤ笂鍘讳箣鍚?CI 鐨?6 涓?Windows job 鍏ㄧ豢銆? 涓?ubuntu/macos job
+  鍏ㄧ孩 鈥斺€?涓€鏉℃祴璇曞啓姝讳簡 `gopeed.exe`锛岃€?`_exe_names()` 鍦?POSIX 涓婅繑鍥?  `gopeed`銆傛湰鍦拌窇杩欎釜鑴氭湰灏辫兘鎻愬墠鍙戠幇锛屼笉鐢ㄧ瓑 CI銆?- CI 鍔?`concurrency`锛坄group: ci-${{ github.ref }}`, `cancel-in-progress: true`锛夈€?  杩炴帹涓や釜 commit 灏卞爢浜?26 涓?job锛宺unner 绱у紶鏃惰鎺掑緢涔呫€?
 ## [1.2.0] - 2025-12-04
 
-「能证明自己没坏」—— 补离线测试、CI 和三平台矩阵。上一版修了一堆静默失败，
-但没有任何东西能防止它们回来。
+銆岃兘璇佹槑鑷繁娌″潖銆嶁€斺€?琛ョ绾挎祴璇曘€丆I 鍜屼笁骞冲彴鐭╅樀銆備笂涓€鐗堜慨浜嗕竴鍫嗛潤榛樺け璐ワ紝
+浣嗘病鏈変换浣曚笢瑗胯兘闃叉瀹冧滑鍥炴潵銆?
+### 鏂板
 
-### 新增
+- **41 涓绾垮崟鍏冩祴璇?*锛坄tests/test_common.py`锛夈€備笉杩炵綉銆佷笉闇€瑕佽 Gopeed锛?  0.36 绉掕窇瀹屻€傝鐩?`_parse_body`锛圝SON / SSE / 澶氫簨浠?/ `[DONE]` / 娉ㄩ噴琛?/
+  ctype 璇磋皫 / 鍨冨溇杈撳叆锛夈€乣task_id`銆乣is_error_result`銆乣inner`銆?  `fmt_progress`銆乣task_name`銆乣configured_ports`锛堝惈銆屽彧璇绘枃浠跺ご銆嶇殑鍥炲綊
+  鏂█锛夈€乣_normalize`銆乣_looks_like_home`銆乣port_open`銆乣version`銆?- **`tests/run.py`**锛氬甫鎽樿鐨勬祴璇曞叆鍙ｃ€傛敮鎸佽８绫诲悕锛坄python tests/run.py
+  TestParseBody`锛夛紝涓嶇敤鍐?`test_common.TestParseBody`銆?- **GitHub Actions CI**锛坄.github/workflows/ci.yml`锛夛細Ubuntu / Windows / macOS
+  脳 Python 3.10 / 3.11 / 3.12 / 3.13 鍏?12 涓粍鍚堣窇娴嬭瘯锛屽鍔?ruff lint +
+  format 妫€鏌ワ紝浠ュ強**鐗堟湰鍙蜂竴鑷存€ф鏌?*锛坄pyproject.toml` 涓?  `gopeed_common.version()` 涓嶄竴鑷村氨绾級銆?- **`pyproject.toml`**锛氶」鐩厓鏁版嵁銆乺uff 閰嶇疆銆乸ytest 閰嶇疆銆傚埢鎰忎繚鎸?  `dependencies = []` 鈥斺€?skill 涓嶈瑕佹眰鐢ㄦ埛瑁呭寘銆?- 鍏ㄤ粨杩囦竴娆?`ruff format`锛?2 涓枃浠剁粺涓€椋庢牸锛沗ruff check` 闆跺憡璀︺€?
+### 淇
 
-- **41 个离线单元测试**（`tests/test_common.py`）。不连网、不需要装 Gopeed，
-  0.36 秒跑完。覆盖 `_parse_body`（JSON / SSE / 多事件 / `[DONE]` / 注释行 /
-  ctype 说谎 / 垃圾输入）、`task_id`、`is_error_result`、`inner`、
-  `fmt_progress`、`task_name`、`configured_ports`（含「只读文件头」的回归
-  断言）、`_normalize`、`_looks_like_home`、`port_open`、`version`。
-- **`tests/run.py`**：带摘要的测试入口。支持裸类名（`python tests/run.py
-  TestParseBody`），不用写 `test_common.TestParseBody`。
-- **GitHub Actions CI**（`.github/workflows/ci.yml`）：Ubuntu / Windows / macOS
-  × Python 3.10 / 3.11 / 3.12 / 3.13 共 12 个组合跑测试，外加 ruff lint +
-  format 检查，以及**版本号一致性检查**（`pyproject.toml` 与
-  `gopeed_common.version()` 不一致就红）。
-- **`pyproject.toml`**：项目元数据、ruff 配置、pytest 配置。刻意保持
-  `dependencies = []` —— skill 不该要求用户装包。
-- 全仓过一次 `ruff format`，12 个文件统一风格；`ruff check` 零告警。
+- **`configured_ports` 鐨?8 MiB 鎵弿绐楀彛娌℃湁娴嬭瘯**锛氳ˉ浜?  `test_large_file_only_head_read` 鈥斺€?鍦ㄦ枃浠跺熬閮?9 MiB 涔嬪悗濉炰竴涓鍙ｏ紝
+  鏂█瀹冭涓嶅埌銆傝繖鏉℃祴璇曚竴鏃︾孩锛岃鏄庢湁浜烘妸銆屽彧璇诲ご閮ㄣ€嶆敼鍥炰簡鏁翠唤璇汇€?- `tests/run.py` 瑁哥被鍚嶄細 `ModuleNotFoundError`锛屽凡鍔?`_resolve()`銆?- `gopeed_enable_api.py` 鐨?`raise RuntimeError` 琛?`from None`锛岄伩鍏?  JSON 瑙ｆ瀽鏍堟妸鐪熸鐨勯敊鍥犳饭鎺夈€?
+### 鍙樻洿
 
-### 修复
-
-- **`configured_ports` 的 8 MiB 扫描窗口没有测试**：补了
-  `test_large_file_only_head_read` —— 在文件尾部 9 MiB 之后塞一个端口，
-  断言它读不到。这条测试一旦红，说明有人把「只读头部」改回了整份读。
-- `tests/run.py` 裸类名会 `ModuleNotFoundError`，已加 `_resolve()`。
-- `gopeed_enable_api.py` 的 `raise RuntimeError` 补 `from None`，避免
-  JSON 解析栈把真正的错因淹掉。
-
-### 变更
-
-- `version()` 从 `1.1.0` → `1.2.0`。
-
+- `version()` 浠?`1.1.0` 鈫?`1.2.0`銆?
 ## [1.1.0] - 2025-12-04
 
-「自动找问题」第一轮：通读全部脚本，修掉会**静默出错**或**白烧用户时间**的缺陷。
-没有新增功能，只是让已有的三个「自动」真的自动。
+銆岃嚜鍔ㄦ壘闂銆嶇涓€杞細閫氳鍏ㄩ儴鑴氭湰锛屼慨鎺変細**闈欓粯鍑洪敊**鎴?*鐧界儳鐢ㄦ埛鏃堕棿**鐨勭己闄枫€?娌℃湁鏂板鍔熻兘锛屽彧鏄宸叉湁鐨勪笁涓€岃嚜鍔ㄣ€嶇湡鐨勮嚜鍔ㄣ€?
+### 淇
 
-### 修复
+- **MCP 鍝嶅簲鏄?SSE 鏃剁洿鎺ュ穿** 鈥?`gopeed_common.rpc()` 鎶婃暣涓搷搴斾綋
+  `json.loads()`锛岄亣鍒?`event: message\ndata: {...}` 鎶?`JSONDecodeError`銆?  鏂板 `_parse_body(raw, ctype)`锛氬厛璇曟暣浣?JSON锛屽け璐ュ垯閫愯鎶?`data:` 鍙栫涓€鏉?  鍚?`result`/`error` 鐨?dict锛屾渶鍚庡厹搴曟暣娈点€?- **`Mcp-Session-Id` 浠庝笉鍥炲甫** 鈥?streamable-http 鏈嶅姟绔笅鍙戜細璇濆ご鍚庯紝鍚庣画
+  璇锋眰蹇呴』鍥炲甫锛屽惁鍒欏伐鍏疯皟鐢ㄨ鎷掋€傛柊澧炴ā鍧楃骇 `_SESSION_ID`锛宍rpc()` 鑷姩璇诲啓锛?  `probe()` 鐢?`session=""` 寮哄埗涓嶇户鎵裤€傝ˉ `PROTOCOL_VERSION = "2025-06-18"`銆?- **`--exe` 浼犲畨瑁呯洰褰曟椂闈欓粯澶辨晥** 鈥?鏃т唬鐮佸彧璁?`is_file()`锛屼紶鐩綍鐩存帴閫€鍥?  鑷姩鎺㈡祴锛岀湅璧锋潵鍍忓弬鏁版病鐢熸晥銆傛柊澧?`_apply_exe_arg()`锛氭槸鐩綍灏卞湪閲岄潰鎵?  `_exe_names()` 閲岀殑鍙墽琛屾枃浠讹紱閮戒笉鏄垯鎵?`[warn]` 璇存槑缁х画鐢ㄦ帰娴嬬粨鏋溿€?- **ModelScope 寤轰换鍔″け璐ヨ褰撴垚鎴愬姛** 鈥?鏃т唬鐮?  `tid = res.get("id") or res.get("taskId") or "?"` 浼氭妸
+  `{"_text": "validating ..."}` 鎵撴垚 `?  xxx`锛岀敤鎴蜂互涓哄缓濂戒簡銆傛敼涓哄厛
+  `is_error_result()` 鍒ゅけ璐ャ€佹敹杩?`failed` 鍒楄〃鎵?`鎷掔粷 {path}: {msg}`锛?  鏀跺熬鎶?`宸插缓 N/M` 涓庡け璐ユ竻鍗曘€?- **`token` 琚鐩栨垚绌轰覆** 鈥?`enable_api` 鐨?`target` 閲岀‖缂栫爜 `"token": ""`锛?  浼氭妸鐢ㄦ埛宸茶鐨?API token 娓呮帀銆傛敼涓?`{**cur, **target}` 鍐?  `setdefault("token", "")`锛屽彧鍦ㄥ師鏈病鏈夋椂琛ョ┖銆?- **ModelScope 鐩綍杞摼瀵艰嚧鏃犻檺閫掑綊** 鈥?`list_files()` 鍔?`_visited` 闆嗗悎闃茬幆銆?- **榛樿鍒嗘敮涓嶆槸 `master` 鐨勪粨搴撶洿鎺?404** 鈥?`list_files()` 鍦?  `depth == 0 and rev == "master"` 鏃惰嚜鍔ㄦ敼 `main` 閲嶈瘯涓€娆★紝骞舵墦 `[info]`銆?
+### 鏀硅繘
 
-- **MCP 响应是 SSE 时直接崩** — `gopeed_common.rpc()` 把整个响应体
-  `json.loads()`，遇到 `event: message\ndata: {...}` 抛 `JSONDecodeError`。
-  新增 `_parse_body(raw, ctype)`：先试整体 JSON，失败则逐行抠 `data:` 取第一条
-  含 `result`/`error` 的 dict，最后兜底整段。
-- **`Mcp-Session-Id` 从不回带** — streamable-http 服务端下发会话头后，后续
-  请求必须回带，否则工具调用被拒。新增模块级 `_SESSION_ID`，`rpc()` 自动读写；
-  `probe()` 用 `session=""` 强制不继承。补 `PROTOCOL_VERSION = "2025-06-18"`。
-- **`--exe` 传安装目录时静默失效** — 旧代码只认 `is_file()`，传目录直接退回
-  自动探测，看起来像参数没生效。新增 `_apply_exe_arg()`：是目录就在里面找
-  `_exe_names()` 里的可执行文件；都不是则打 `[warn]` 说明继续用探测结果。
-- **ModelScope 建任务失败被当成成功** — 旧代码
-  `tid = res.get("id") or res.get("taskId") or "?"` 会把
-  `{"_text": "validating ..."}` 打成 `?  xxx`，用户以为建好了。改为先
-  `is_error_result()` 判失败、收进 `failed` 列表打 `拒绝 {path}: {msg}`，
-  收尾报 `已建 N/M` 与失败清单。
-- **`token` 被覆盖成空串** — `enable_api` 的 `target` 里硬编码 `"token": ""`，
-  会把用户已设的 API token 清掉。改为 `{**cur, **target}` 再
-  `setdefault("token", "")`，只在原本没有时补空。
-- **ModelScope 目录软链导致无限递归** — `list_files()` 加 `_visited` 集合防环。
-- **默认分支不是 `master` 的仓库直接 404** — `list_files()` 在
-  `depth == 0 and rev == "master"` 时自动改 `main` 重试一次，并打 `[info]`。
+- **绔偣涓嶅彲鐢ㄦ椂鍙嚜鍔ㄥ紑鍚?* 鈥?`gopeed_bootstrap.py` 鏂板 `--auto-enable`
+  锛堥厤鍚?`--port`锛岄粯璁?9999锛夈€傝繘绋嬪唴鐩存帴 `GET/PUT /api/v1/config` 鎵撳紑
+  `enable` + `mcpEnable`锛孯EST 瀹屽叏涓嶉€氭墠璧?hive/db 鏂囦欢灞傚厹搴曪紝鐒跺悗
+  `stop 鈫?start 鈫?閲嶆柊鎺㈡祴`銆傛棫鐗堝彧鎵撳嵃銆岃璺戝彟涓€涓剼鏈€嶃€?- **`--show` 鍦?REST 涓嶅彲杈炬椂涓嶅啀鐩存帴澶辫触** 鈥?鏀逛负浠?hive/db 姝ｅ垯鎶?  `"api":{...}` 鍙灞曠ず銆?- **绔彛鍐茬獊棰勬** 鈥?`enable_api` 鏂板 `port_taken(port, exclude_self=True)`锛?  鐩爣绔彛琚埆浜哄崰鏃堕€€鍑虹爜 **5** 骞舵彁绀?`--port 19999`锛堟敼鍒拌鍗犵鍙ｄ細璁?  Gopeed 閲嶅惎鍚庣洃鍚け璐ワ紝姣斾笉鏀规洿绯燂級銆?- **`locate()` 鍔犵紦瀛?* 鈥?`discover()` 姣忔閮戒細璋冨畠锛屾渶鍚庝竴绾ф祬灞傛壂鎻忔槸纾佺洏
+  IO銆傛柊澧炴ā鍧楃骇 `_LOCATE_CACHE`锛岀鍚嶆敼 `locate(force=False)`銆?- **鐜鍙橀噺鎻愬埌鎺㈡祴閾鹃浣?* 鈥?鏂板 `_from_env()`锛岄『搴忓彉涓?  `env 鈫?process 鈫?registry 鈫?PATH 鈫?known-path 鈫?scan`锛堟棫鐗堢幆澧冨彉閲忔贩鍦?  `_candidate_dirs()` 閲岋紝浼樺厛绾ц process 鍘嬭繃锛夈€?- **`configured_ports()` 鍙鏂囦欢澶?8 MiB** 鈥?鏃х増鏁翠唤 `read_bytes()`锛屼换鍔″
+  鏃?`gopeed.db` 涓婄櫨 MB锛屾瘡娆?discover 鍗″嚑绉掋€傜幇鍦?`MAX_SCAN = 8 << 20`銆?- **`call_tool()` 鍔犱竴娆￠噸璇?* 鈥?绗竴娆″け璐ュ氨 `endpoint(force=True)` 閲嶆柊鍙戠幇
+  绔偣鍐嶈瘯锛屼笉鍐嶆妸銆岃繛涓嶄笂銆嶇洿鎺ョ敥缁欑敤鎴枫€?- **娴呭眰鎵弿鏀剁獎** 鈥?鐩樼 `CDEFGH` 鈫?`DEFGH` + `Path.home()`锛圕 鐩?3 灞傚叏鎵湪
+  鏈烘鐩樹笂瑕佸嚑鍗佺锛夛紱璺宠繃 `.cache / __pycache__ / site-packages / .venv / venv`銆?- **`powershell` 涓?`pwsh` 閮借瘯** 鈥?鏂板 `_ps(script, timeout)`锛屽彧瑁呬簡
+  PowerShell 7 鐨勬満鍣ㄦ棫浠ｇ爜浼氱洿鎺ュけ璐ャ€?- **Windows GBK 鎺у埗鍙颁笉鍐?`UnicodeEncodeError`** 鈥?鏂板
+  `_ensure_utf8_stdout()`锛屾ā鍧楀鍏ユ椂 `reconfigure(encoding="utf-8",
+  errors="replace")`銆?- 鏂板 `task_id()` / `is_error_result()` / `version()` 涓変釜宸ュ叿鍑芥暟锛?  `gopeed_bootstrap.py` 鏀寔 `--version`銆?- 寮傚父鎹曡幏浠?`except Exception` 鏀剁獎涓?  `(urllib.error.URLError, OSError, RuntimeError)` 绛夊叿浣撶被鍨嬨€?
+### 楠岃瘉
 
-### 改进
-
-- **端点不可用时可自动开启** — `gopeed_bootstrap.py` 新增 `--auto-enable`
-  （配合 `--port`，默认 9999）。进程内直接 `GET/PUT /api/v1/config` 打开
-  `enable` + `mcpEnable`，REST 完全不通才走 hive/db 文件层兜底，然后
-  `stop → start → 重新探测`。旧版只打印「请跑另一个脚本」。
-- **`--show` 在 REST 不可达时不再直接失败** — 改为从 hive/db 正则抠
-  `"api":{...}` 只读展示。
-- **端口冲突预检** — `enable_api` 新增 `port_taken(port, exclude_self=True)`，
-  目标端口被别人占时退出码 **5** 并提示 `--port 19999`（改到被占端口会让
-  Gopeed 重启后监听失败，比不改更糟）。
-- **`locate()` 加缓存** — `discover()` 每次都会调它，最后一级浅层扫描是磁盘
-  IO。新增模块级 `_LOCATE_CACHE`，签名改 `locate(force=False)`。
-- **环境变量提到探测链首位** — 新增 `_from_env()`，顺序变为
-  `env → process → registry → PATH → known-path → scan`（旧版环境变量混在
-  `_candidate_dirs()` 里，优先级被 process 压过）。
-- **`configured_ports()` 只读文件头 8 MiB** — 旧版整份 `read_bytes()`，任务多
-  时 `gopeed.db` 上百 MB，每次 discover 卡几秒。现在 `MAX_SCAN = 8 << 20`。
-- **`call_tool()` 加一次重试** — 第一次失败就 `endpoint(force=True)` 重新发现
-  端点再试，不再把「连不上」直接甩给用户。
-- **浅层扫描收窄** — 盘符 `CDEFGH` → `DEFGH` + `Path.home()`（C 盘 3 层全扫在
-  机械盘上要几十秒）；跳过 `.cache / __pycache__ / site-packages / .venv / venv`。
-- **`powershell` 与 `pwsh` 都试** — 新增 `_ps(script, timeout)`，只装了
-  PowerShell 7 的机器旧代码会直接失败。
-- **Windows GBK 控制台不再 `UnicodeEncodeError`** — 新增
-  `_ensure_utf8_stdout()`，模块导入时 `reconfigure(encoding="utf-8",
-  errors="replace")`。
-- 新增 `task_id()` / `is_error_result()` / `version()` 三个工具函数；
-  `gopeed_bootstrap.py` 支持 `--version`。
-- 异常捕获从 `except Exception` 收窄为
-  `(urllib.error.URLError, OSError, RuntimeError)` 等具体类型。
-
-### 验证
-
-本机（Windows 11 / Python 3.12.10 / Gopeed 2.0.0）实跑：
+鏈満锛圵indows 11 / Python 3.12.10 / Gopeed 2.0.0锛夊疄璺戯細
 
 ```
-python scripts\gopeed_bootstrap.py      → exit 0，MCP http://127.0.0.1:9999/mcp
-python scripts\gopeed_bootstrap.py --version → gopeed-skill 1.1.0
-python scripts\gopeed_enable_api.py --show   → enable/mcpEnable 均 true，端点可用
-python scripts\gopeed_dl.py check            → OK gopeed 2.0.0 tools=10
-python scripts\gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run → 6 文件，conn 分档正确
+python scripts\gopeed_bootstrap.py      鈫?exit 0锛孧CP http://127.0.0.1:9999/mcp
+python scripts\gopeed_bootstrap.py --version 鈫?gopeed-skill 1.1.0
+python scripts\gopeed_enable_api.py --show   鈫?enable/mcpEnable 鍧?true锛岀鐐瑰彲鐢?python scripts\gopeed_dl.py check            鈫?OK gopeed 2.0.0 tools=10
+python scripts\gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run 鈫?6 鏂囦欢锛宑onn 鍒嗘。姝ｇ‘
 ```
 
-7 个脚本全部 `py_compile` 通过。
-
+7 涓剼鏈叏閮?`py_compile` 閫氳繃銆?
 ## [1.0.0] - 2025-12-04
 
-首次发布。
+棣栨鍙戝竷銆?
+### 鏂板
 
-### 新增
-
-- `SKILL.md`：给 AI 智能体读的操作手册。三个「自动」（定位 / 没装才问 /
-  开 MCP）+ 魔塔社区整仓下载 + 修复表。
-- `scripts/gopeed_common.py`：定位安装、启停进程、端口发现、JSON-RPC 封装。
-- `scripts/gopeed_bootstrap.py`：一条命令从「不知道在哪」到「MCP 可调用」。
-- `scripts/gopeed_enable_api.py`：开 `api.enable` + `api.mcpEnable`
-  （REST 优先，改 hive/db 兜底且强制备份）。
-- `scripts/gopeed_mcp_register.py`：注册进 dsh / Claude Code / Claude Desktop /
-  Cursor / VS Code。
-- `scripts/gopeed_dl.py`：CLI 客户端（check / list / resolve / create / status /
-  speed / pause / resume / delete / wait）。
-- `scripts/gopeed_modelscope.py`：魔塔社区整仓下载（递归列文件、按大小调连接
-  数、跳过已存在、`--dry-run` 预估）。
-- 退出码约定：`0` 可用 / `2` 在跑但 MCP 没开 / `3` **没装** / `4` 探不到端点。
-
+- `SKILL.md`锛氱粰 AI 鏅鸿兘浣撹鐨勬搷浣滄墜鍐屻€備笁涓€岃嚜鍔ㄣ€嶏紙瀹氫綅 / 娌¤鎵嶉棶 /
+  寮€ MCP锛? 榄斿绀惧尯鏁翠粨涓嬭浇 + 淇琛ㄣ€?- `scripts/gopeed_common.py`锛氬畾浣嶅畨瑁呫€佸惎鍋滆繘绋嬨€佺鍙ｅ彂鐜般€丣SON-RPC 灏佽銆?- `scripts/gopeed_bootstrap.py`锛氫竴鏉″懡浠や粠銆屼笉鐭ラ亾鍦ㄥ摢銆嶅埌銆孧CP 鍙皟鐢ㄣ€嶃€?- `scripts/gopeed_enable_api.py`锛氬紑 `api.enable` + `api.mcpEnable`
+  锛圧EST 浼樺厛锛屾敼 hive/db 鍏滃簳涓斿己鍒跺浠斤級銆?- `scripts/gopeed_mcp_register.py`锛氭敞鍐岃繘 dsh / Claude Code / Claude Desktop /
+  Cursor / VS Code銆?- `scripts/gopeed_dl.py`锛欳LI 瀹㈡埛绔紙check / list / resolve / create / status /
+  speed / pause / resume / delete / wait锛夈€?- `scripts/gopeed_modelscope.py`锛氶瓟濉旂ぞ鍖烘暣浠撲笅杞斤紙閫掑綊鍒楁枃浠躲€佹寜澶у皬璋冭繛鎺?  鏁般€佽烦杩囧凡瀛樺湪銆乣--dry-run` 棰勪及锛夈€?- 閫€鍑虹爜绾﹀畾锛歚0` 鍙敤 / `2` 鍦ㄨ窇浣?MCP 娌″紑 / `3` **娌¤** / `4` 鎺笉鍒扮鐐广€?
 [1.4.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.3.0...v1.4.0
+[1.4.1]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.4.0...v1.4.1
 [1.3.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.0.0...v1.1.0
