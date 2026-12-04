@@ -26,6 +26,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -448,12 +449,16 @@ def is_running() -> bool:
 
 def start(exe: str | None = None, wait: float = 25.0) -> bool:
     """启动 Gopeed 并等它出现进程。返回是否已在运行。"""
+    global _ENDPOINT_CACHE
     if is_running():
         return True
     info = locate()
     exe = exe or info.get("exe")
     if not exe:
         return False
+    # 新进程的端口和 session 一定是新的，旧的缓存全是毒
+    _ENDPOINT_CACHE = None
+    reset_session()
     try:
         if IS_WIN:
             subprocess.Popen(
@@ -477,23 +482,45 @@ def start(exe: str | None = None, wait: float = 25.0) -> bool:
 
 def stop() -> bool:
     """关闭 Gopeed（用于「改完配置要重启才生效」的场景）。"""
+    global _ENDPOINT_CACHE
     pid = pid_of()
     if not pid:
+        _ENDPOINT_CACHE = None
+        reset_session()
         return True
     try:
         if IS_WIN:
             subprocess.run(
-                ["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=20, check=False
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                timeout=20,
+                check=False,
             )
         else:
-            os.kill(pid, 15)
+            # 先 SIGTERM 让 Go 侧把 bbolt 落盘，超时再 SIGKILL。
+            # 直接 SIGKILL 会留下未提交的 bbolt 事务，下次启动可能丢配置。
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                return True
     except (OSError, subprocess.SubprocessError):
         return False
     t0 = time.time()
     while time.time() - t0 < 15:
         if not is_running():
+            _ENDPOINT_CACHE = None
+            reset_session()
             return True
         time.sleep(0.4)
+    # SIGTERM 没生效才强杀
+    if not IS_WIN:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
+        time.sleep(0.5)
+    _ENDPOINT_CACHE = None
+    reset_session()
     return not is_running()
 
 
@@ -564,7 +591,10 @@ def configured_ports(info: dict) -> list[int]:
                 raw = fh.read(MAX_SCAN)
         except OSError:
             continue
-        for m in re.finditer(rb"127\.0\.0\.1:(\d{1,5})", raw):
+        # 别只认 127.0.0.1 —— 用户在 GUI 里勾了「允许局域网访问」时，
+        # address 会变成 0.0.0.0:9999，只匹配回环地址的旧正则直接漏掉，
+        # 于是 discover 拿着空候选列表去撞 9999 兜底，撞不上就报「没端点」。
+        for m in re.finditer(rb"(?:127\.0\.0\.1|0\.0\.0\.0|localhost|\[::1\]):(\d{1,5})", raw):
             n = int(m.group(1))
             if 0 < n < 65536:
                 ports.append(n)
@@ -635,6 +665,7 @@ def rpc(
     rid: int = 1,
     timeout: float = 15.0,
     session: str | None = None,
+    store_session: bool = True,
 ) -> dict:
     """发一条 JSON-RPC。自动处理 SSE 响应与 Mcp-Session-Id。
 
@@ -642,6 +673,12 @@ def rpc(
     `Mcp-Session-Id`，之后每个请求都要在请求头回带它，否则严格的
     服务端直接 400。这里在 initialize 成功后把 session 存进模块级
     `_SESSION_ID`，后续调用自动带上。
+
+    `store_session=False` 用于**探测**：`probe()` 每试一个端口都会
+    拿到那个端口的 session id，如果照单全收，最后一次探测（往往是
+    不存在的端口失败后的残留）会覆盖掉真正在用的 session，之后所有
+    `tools/call` 都带着错的 id 去 400。这是「探测能通、调用全挂」的
+    根因。
     """
     global _SESSION_ID
     body = json.dumps(
@@ -654,9 +691,20 @@ def rpc(
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         got = r.headers.get("Mcp-Session-Id")
-        if got:
+        if got and store_session:
             _SESSION_ID = got
         return _parse_body(r.read(), r.headers.get("Content-Type", ""))
+
+
+def reset_session() -> None:
+    """丢掉当前 session id。
+
+    服务端重启 / session 过期后，旧 id 会让每个请求都 400，而错误信息
+    只有一句 `HTTP Error 400: Bad Request`，看不出是 session 的问题。
+    调用方在 400/404 时应该调这个再重试一次。
+    """
+    global _SESSION_ID
+    _SESSION_ID = None
 
 
 def probe(url: str, timeout: float = 2.0) -> dict | None:
@@ -668,10 +716,11 @@ def probe(url: str, timeout: float = 2.0) -> dict | None:
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "gopeed-skill", "version": "1.1"},
+                "clientInfo": {"name": "gopeed-skill", "version": version()},
             },
             timeout=timeout,
             session="",
+            store_session=False,  # 探测不许污染正式 session
         )
     except (urllib.error.URLError, OSError, RuntimeError, ValueError):
         return None
@@ -734,6 +783,31 @@ def endpoint(force: bool = False) -> str:
     )
 
 
+def ensure_session(url: str, timeout: float = 5.0) -> bool:
+    """确保 `_SESSION_ID` 有值。没有就做一次 initialize 握手。
+
+    因为 `probe()` 不再存 session（避免探测污染），第一次真正的
+    `tools/call` 之前必须补一次握手，否则严格的服务端直接 400。
+    """
+    if _SESSION_ID:
+        return True
+    try:
+        rpc(
+            url,
+            "initialize",
+            {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": {"name": "gopeed-skill", "version": version()},
+            },
+            timeout=timeout,
+            session="",
+        )
+    except (urllib.error.URLError, OSError, RuntimeError, ValueError):
+        return False
+    return bool(_SESSION_ID)
+
+
 def call_tool(
     name: str, arguments: dict | None = None, url: str | None = None, retries: int = 1
 ) -> dict | list:
@@ -741,17 +815,37 @@ def call_tool(
 
     `retries` 默认 1：端点缓存可能因为 Gopeed 重启而失效，第一次失败
     就强制重新发现端点再试一次，而不是直接把「连不上」甩给用户。
+
+    失败分两类处理：
+
+    - **HTTP 400 / 404**：多半是 session 过期或服务端重启了。先
+      `reset_session()` 重新握手，再原样重试 —— 不重新发现端点，因为
+      端点本身是好的。
+    - **URLError / OSError**：端口可能变了，`endpoint(force=True)`
+      重新发现。
     """
     url = url or endpoint()
+    ensure_session(url)
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
             res = rpc(url, "tools/call", {"name": name, "arguments": arguments or {}})
             break
+        except urllib.error.HTTPError as e:
+            last = e
+            if attempt >= retries:
+                raise SystemExit(f"MCP 调用 {name} 失败: {e}") from e
+            if e.code in (400, 404):
+                # session 过期：重新握手，端点不变
+                reset_session()
+                ensure_session(url)
+            else:
+                url = endpoint(force=True)
         except (urllib.error.URLError, OSError, RuntimeError) as e:
             last = e
             if attempt >= retries:
                 raise SystemExit(f"MCP 调用 {name} 失败: {e}") from e
+            reset_session()
             url = endpoint(force=True)  # 端口可能变了，重新发现
     else:  # pragma: no cover - for 循环必然 break 或 raise
         raise SystemExit(f"MCP 调用 {name} 失败: {last}")
@@ -850,7 +944,7 @@ def port_open(port: int, host: str = "127.0.0.1", timeout: float = 1.0) -> bool:
 
 def version() -> str:
     """skill 版本号。改版本只改这一处。"""
-    return "1.2.0"
+    return "1.3.0"
 
 
 if __name__ == "__main__":

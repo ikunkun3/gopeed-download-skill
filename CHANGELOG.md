@@ -4,6 +4,45 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2025-12-04
+
+「别把失败伪装成成功」—— 这一版专治两类问题：一种会让你以为下载开始了，
+其实一个文件都没动；另一种会在你改了个端口之后突然连不上，报错信息还完全
+指错方向。
+
+### 修复
+
+- **探测会污染正式的 MCP session（最严重）**。`probe()` 每试一个端口，都会
+  从响应头里拿到那个端口的 `Mcp-Session-Id` 并存进模块级变量。探测的最后一个
+  端口往往是错的，它留下的 session 覆盖掉真正在用的那个，之后每次
+  `tools/call` 都带错 id → `HTTP Error 400: Bad Request`，而报错里没有一个字
+  提到 session。现在 `rpc()` 加了 `store_session` 参数，`probe()` 传 `False`。
+- **session 过期后无法自愈**。新增 `reset_session()` 与 `ensure_session()`：
+  `call_tool()` 遇到 400 / 404 时先重置再补一次 initialize 握手重试，而不是
+  一律重新扫端口（扫完还是错的）。端点失效（`URLError` 等）才走重新发现。
+- **`stop()` 在 Linux / macOS 上是直接 SIGKILL**。Gopeed 用 bbolt 存任务，
+  硬杀会留下未提交事务，下次启动可能丢配置。现在先 SIGTERM，15 秒没退才
+  SIGKILL；Windows 的 `taskkill` 补了 `/T` 连子进程一起收。
+- **`configured_ports` 漏掉非 loopback 的绑定地址**。在 GUI 里勾了「允许局域网
+  访问」后 `address` 会变成 `0.0.0.0:9999`，旧正则只认 `127.0.0.1`，候选端口
+  列表直接空掉。现在也认 `0.0.0.0` / `localhost` / `[::1]`。
+- **魔塔分支回退只改了一半（隐蔽）**。`list_files()` 内部会把 `master` 回退成
+  `main`，但下载 URL 用的是调用方传进来的 `rev` —— 清单来自 `main`、URL 指向
+  `master`，于是每个文件都 404，而**建任务全部成功**，看起来像在下载。
+  新增 `resolve_rev()`，在 `main()` 里先把分支定死，列目录和拼 URL 用同一个。
+- **`gopeed_dl.py create` 建任务被 schema 拒绝仍 exit 0**。现在返回 1，
+  批量脚本 / CI 不会再把「没建成」当成「建成了」。
+- **魔塔 files API 撞 429 就整个中断**。`_get_json()` 加指数退避（429 / 5xx /
+  瞬时网络错误重试 2 次），递归列几十个子目录时不再一撞就死。
+- `gopeed_dl.py` / `gopeed_modelscope.py` 打印任务 id 改用 `gc.task_id()`，
+  拿不到时打 `-` 而不是 `None`。
+
+### 变更
+
+- `version()` 从 `1.2.0` → `1.3.0`。
+- 测试从 41 个增加到 43 个（补了通配绑定地址、`localhost` / IPv6 回环两条
+  `configured_ports` 回归）。
+
 ## [1.2.0] - 2025-12-04
 
 「能证明自己没坏」—— 补离线测试、CI 和三平台矩阵。上一版修了一堆静默失败，
@@ -134,6 +173,7 @@ python scripts\gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run → 6 文件，con
   数、跳过已存在、`--dry-run` 预估）。
 - 退出码约定：`0` 可用 / `2` 在跑但 MCP 没开 / `3` **没装** / `4` 探不到端点。
 
+[1.3.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ikunkun3/gopeed-download-skill/releases/tag/v1.0.0

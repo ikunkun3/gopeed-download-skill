@@ -71,9 +71,9 @@ def cmd_check(_a) -> int:
             url,
             "initialize",
             {
-                "protocolVersion": "2025-06-18",
+                "protocolVersion": gc.PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "gopeed-dl", "version": "1.0"},
+                "clientInfo": {"name": "gopeed-dl", "version": gc.version()},
             },
         )
         or {}
@@ -97,7 +97,7 @@ def cmd_list(a) -> int:
         return 0
     for t in tasks:
         d = _inner(t) if isinstance(t.get("status"), dict) else t
-        print(f"{t.get('id')}  {_fmt_progress(d)}  {gc.task_name(t)}")
+        print(f"{gc.task_id(t) or '-'}  {_fmt_progress(d)}  {gc.task_name(t)}")
     return 0
 
 
@@ -125,6 +125,14 @@ def cmd_create(a) -> int:
         args["opts"] = opts
     data = call("create_task", args)
     print(json.dumps(data, ensure_ascii=False, indent=2)[:2000])
+    # schema 拒绝时返回 {"_text": "validating ..."}，没有 id。
+    # 旧版照样 exit 0，脚本化调用（CI / 批量）会以为建成功了。
+    if gc.is_error_result(data):
+        print("\n建任务被拒绝（见上面的 _text）。检查 opts 里有没有多余字段。", file=sys.stderr)
+        return 1
+    tid = gc.task_id(data)
+    if tid:
+        print(f"\n任务 id: {tid}")
     return 0
 
 

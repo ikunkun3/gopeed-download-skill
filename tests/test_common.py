@@ -189,6 +189,19 @@ class TestConfiguredPorts(unittest.TestCase):
         info = self._write(b"127.0.0.1:9999 127.0.0.1:9999")
         self.assertEqual(gc.configured_ports(info), [9999])
 
+    def test_wildcard_bind_is_found(self):
+        """v1.3.0 回归：GUI 里勾「允许局域网访问」后 address 变成
+        `0.0.0.0:9999`。旧正则只认 127.0.0.1，这里会漏掉，候选列表空了
+        就只剩 9999 兜底，用户改了端口就连不上。"""
+        info = self._write(b'"address":"0.0.0.0:18080"')
+        self.assertIn(18080, gc.configured_ports(info))
+
+    def test_localhost_and_ipv6_loopback(self):
+        info = self._write(b'"address":"localhost:7777" "address":"[::1]:7778"')
+        ports = gc.configured_ports(info)
+        self.assertIn(7777, ports)
+        self.assertIn(7778, ports)
+
     def test_missing_file_ignored(self):
         self.assertEqual(gc.configured_ports({"db": "Z:/nope.db"}), [])
 

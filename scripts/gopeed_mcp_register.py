@@ -65,8 +65,26 @@ def resolve_endpoint() -> str:
     return d["url"]
 
 
-def http_entry(url: str) -> dict:
-    return {"type": "streamable-http", "url": url}
+def http_entry(url: str, client: str) -> dict:
+    """每个客户端认的字段名不一样，不能一份字典通吃。
+
+    实测各家的 remote server 写法：
+
+    | 客户端         | 结构                                              |
+    |----------------|---------------------------------------------------|
+    | dsh            | YAML，`transport: streamable-http`（不走这里）     |
+    | claude-code    | `{"type": "http", "url": ...}`                     |
+    | claude-desktop | `{"type": "http", "url": ...}`                     |
+    | cursor         | `{"url": ...}` —— 多写 `type` 会被判非法          |
+    | vscode         | `{"type": "http", "url": ...}`                     |
+
+    旧版给所有客户端都写 `"type": "streamable-http"`，那是 DSH 的 YAML 取值，
+    不是 MCP 客户端的 `type` 枚举。Claude Code 只认 `stdio|sse|http`，
+    拿到 `streamable-http` 会直接判配置非法、连工具列表都拉不出来。
+    """
+    if client == "cursor":
+        return {"url": url}
+    return {"type": "http", "url": url}
 
 
 # ---------------------------------------------------------------- 各客户端路径
@@ -210,7 +228,9 @@ def dsh_apply(url: str, remove: bool, dry: bool) -> str:
 # ---------------------------------------------------------------- JSON 类客户端
 
 
-def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool, label: str) -> str:
+def json_apply(
+    path: Path, url: str, key: str, remove: bool, dry: bool, label: str, client: str = ""
+) -> str:
     exists = path.is_file()
     data: dict = {}
     if exists:
@@ -230,7 +250,7 @@ def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool, label: s
         servers.pop(ENTRY_NAME)
         action = "已移除"
     else:
-        entry = http_entry(url)
+        entry = http_entry(url, client or label)
         if servers.get(ENTRY_NAME) == entry:
             return f"{label}：已是 {url}，无需改动"
         servers[ENTRY_NAME] = entry
@@ -241,6 +261,15 @@ def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool, label: s
         if exists:
             shutil.copy2(path, path.with_suffix(path.suffix + ".bak-gopeed"))
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # 写完立刻读回来校验 —— 磁盘满 / 编码问题 / 别的东西同时写这个文件，
+        # 都会让「报告已写入」变成谎言。
+        try:
+            back = json.loads(path.read_text(encoding="utf-8"))
+            ok = ENTRY_NAME in (back.get(key) or {}) or remove
+        except (OSError, json.JSONDecodeError):
+            ok = False
+        if not ok:
+            return f"{label}：写入后校验失败，检查 {path}"
     return f"{label}：{action} → {path}" + ("（dry-run）" if dry else "")
 
 

@@ -102,10 +102,56 @@ def parse_repo(s: str) -> str:
 # ---------------------------------------------------------------- 列文件
 
 
-def _get_json(url: str, timeout: float = 30.0) -> dict:
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+def _get_json(url: str, timeout: float = 30.0, retries: int = 2) -> dict:
+    """GET 一个 JSON。对 429 / 5xx / 瞬时网络错误做指数退避重试。
+
+    ModelScope 的 files API 在高频调用下会回 429，递归列目录时一个
+    仓库几十个子目录很容易触发。旧版一撞就抛，整个下载直接中断。
+    """
+    last: Exception | None = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, headers=UA)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504) or attempt >= retries:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last = e
+            if attempt >= retries:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+    raise RuntimeError(f"请求失败: {url} ({last})")
+
+
+def resolve_rev(repo: str, rev: str = "master") -> str:
+    """确认这个分支真的存在，不存在就回退到 main。
+
+    `list_files()` 内部也会做 master→main 的回退，但**下载 URL 是用
+    调用方传进来的 rev 拼的**。如果只在列目录时悄悄换了分支，列出来的
+    文件清单来自 main、下载 URL 却指向 master，结果是每个文件都 404 ——
+    建任务全部成功、下载全部失败，最难查的那种。
+
+    所以分支必须在 main() 里先定下来，之后列目录和拼 URL 用同一个。
+    """
+    url = API_FILES.format(repo=repo, rev=urllib.parse.quote(rev), root="")
+    try:
+        payload = _get_json(url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and rev == "master":
+            print("[info] master 不存在，改用 main")
+            return "main"
+        raise SystemExit(
+            f"仓库或分支不存在: {repo}@{rev}\n"
+            f"  试过的 URL: {url}\n"
+            "  检查：① owner/name 拼写 ② 分支名（master / main / v1.0）"
+        ) from None
+    if payload.get("Code") not in (200, None):
+        raise SystemExit(f"ModelScope API 返回异常: {payload.get('Code')} {payload.get('Message')}")
+    return rev
 
 
 def list_files(
@@ -309,7 +355,7 @@ def main() -> int:
             return 0
         for t in tasks:
             d = gc.inner(t) if isinstance(t.get("status"), dict) else t
-            print(f"{t.get('id')}  {gc.fmt_progress(d)}  {task_name(t)}")
+            print(f"{gc.task_id(t) or '-'}  {gc.fmt_progress(d)}  {task_name(t)}")
         return 0
 
     if not args.repo:
@@ -317,8 +363,11 @@ def main() -> int:
         return 2
 
     repo = parse_repo(args.repo)
-    print(f"仓库 {repo} @ {args.rev}")
-    files = list_files(repo, args.rev)
+    # 分支先定死：列目录和拼下载 URL 必须用同一个 rev，
+    # 否则 master→main 的回退只改了一半，下载全 404。
+    rev = resolve_rev(repo, args.rev)
+    print(f"仓库 {repo} @ {rev}")
+    files = list_files(repo, rev)
     if not files:
         print("仓库里没有文件（或全是子模块）")
         return 1
@@ -365,7 +414,7 @@ def main() -> int:
     for i, f in enumerate(plan, 1):
         dest = outdir / f["path"]
         dest.parent.mkdir(parents=True, exist_ok=True)
-        u = download_url(repo, args.rev, f["path"])
+        u = download_url(repo, rev, f["path"])
         c = conn_for(f["size"], args.conn)
         try:
             res = create_one(u, dest.parent, dest.name, c)

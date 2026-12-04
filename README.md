@@ -74,7 +74,7 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | `scripts/gopeed_modelscope.py` | 魔塔社区整仓库下载（递归列文件、按大小调连接数、跳过已存在） |
 | `gh_device_login.py` | 拿 GitHub device-flow token（发布本仓库用，非 skill 功能） |
 | `push.ps1` | 一条命令发到 GitHub（建仓库 + push + 抹掉 remote 里的 token） |
-| `tests/test_common.py` | 41 个离线单元测试 |
+| `tests/test_common.py` | 43 个离线单元测试 |
 | `tests/run.py` | 测试入口，带摘要 |
 
 只依赖 Python 标准库，3.10+。
@@ -82,7 +82,7 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 ## 测试
 
 ```bash
-python tests/run.py            # 41 个离线用例，0.4 秒
+python tests/run.py            # 43 个离线用例，0.4 秒
 python tests/run.py -v         # 逐条
 python tests/run.py TestParseBody   # 只跑一个类
 ```
@@ -119,6 +119,16 @@ CI 跑 3 个系统 × 4 个 Python 版本（3.10–3.13），外加 ruff 和
 - **DSH 的 `cordis.patch.yml` 是顶层 YAML 数组**，MCP 条目挂在 `- insert:`
   下缩进 4 空格。直接 append 到文件末尾会挂到最后一个顶层条目下面，整份
   patch 解析失败。
+- **探测会污染正式的 MCP session**：每试一个端口都会拿到那个端口的
+  `Mcp-Session-Id`，最后一个（往往是错的）会覆盖掉真正在用的，之后每个
+  `tools/call` 都 400，而报错里不提 session。探测必须 `store_session=False`。
+- **`0.0.0.0:9999` 是合法绑定**：勾了「允许局域网访问」之后地址就变成通配，
+  只按 `127.0.0.1` 抠端口会漏。
+- **魔塔的分支回退必须落在同一个 `rev` 上**：`list_files()` 内部把 `master`
+  换成 `main` 只改了清单，下载 URL 仍指 `master`，结果建任务全成功、下载全
+  404。
+- **`taskkill` 不加 `/T` 会留子进程**；Linux 上直接 SIGKILL 会打断 bbolt
+  事务，可能丢配置。
 
 ## 环境变量
 
