@@ -42,6 +42,10 @@
 - `version()` 从 `1.2.0` → `1.3.0`。
 - 测试从 41 个增加到 43 个（补了通配绑定地址、`localhost` / IPv6 回环两条
   `configured_ports` 回归）。
+- 新增 `tests/simulate_posix.py`：在 Windows 上把 `IS_WIN` / `IS_MAC` 改成
+  `False` 再跑同一批用例。起因是 v1.3.0 推上去之后 CI 的 6 个 Windows job 全绿、
+  6 个 ubuntu/macos job 全红 —— 一条测试写死了 `gopeed.exe`，而 `_exe_names()`
+  在 POSIX 上返回 `gopeed`。本地跑这个脚本就能提前发现，不用等 CI。
 
 ## [1.2.0] - 2025-12-04
 

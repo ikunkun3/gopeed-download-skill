@@ -266,9 +266,11 @@ class TestLookLikeHome(unittest.TestCase):
             self.assertTrue(gc._looks_like_home(p))
 
     def test_exe_counts(self):
+        # 用当前平台的真实可执行文件名。写死 "gopeed.exe" 会让 Linux/macOS 的
+        # CI 全红 —— _exe_names() 在那里返回的是 "gopeed"，不是 "gopeed.exe"。
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)
-            (p / "gopeed.exe").write_bytes(b"MZ")
+            (p / gc._exe_names()[0]).write_bytes(b"MZ")
             self.assertTrue(gc._looks_like_home(p))
 
     def test_empty_dir_does_not(self):

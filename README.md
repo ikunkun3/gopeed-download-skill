@@ -76,20 +76,27 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | `push.ps1` | 一条命令发到 GitHub（建仓库 + push + 抹掉 remote 里的 token） |
 | `tests/test_common.py` | 43 个离线单元测试 |
 | `tests/run.py` | 测试入口，带摘要 |
+| `tests/simulate_posix.py` | 在 Windows 上模拟 Linux/macOS 跑一遍，专抓平台写死的测试 |
 
 只依赖 Python 标准库，3.10+。
 
 ## 测试
 
 ```bash
-python tests/run.py            # 43 个离线用例，0.4 秒
-python tests/run.py -v         # 逐条
-python tests/run.py TestParseBody   # 只跑一个类
+python tests/run.py                  # 43 个离线用例，0.4 秒
+python tests/run.py -v               # 逐条
+python tests/run.py TestParseBody    # 只跑一个类
+python tests/simulate_posix.py       # 在 Windows 上冒充 Linux/macOS 再跑一遍
 ```
 
 **不连网、不需要装 Gopeed**。测的是纯函数和被临时文件伪造的 IO，所以 CI 里
 没有 Gopeed 进程也不会红。真正要连 `127.0.0.1:9999` 的部分属于集成测试，由
 `scripts/gopeed_bootstrap.py` 自己覆盖。
+
+`simulate_posix.py` 是吃过亏之后加的：Windows 上 12 个 job 全绿、ubuntu/macos
+上 6 个全红，原因只是一条测试写死了 `gopeed.exe` —— 而 `_exe_names()` 在
+POSIX 上返回 `gopeed`。它把 `IS_WIN` / `IS_MAC` 强行改成 `False` 再跑同一批
+用例，让平台相关的失败在本地就暴露，不用等 CI。
 
 CI 跑 3 个系统 × 4 个 Python 版本（3.10–3.13），外加 ruff 和
 **版本号一致性检查**：`pyproject.toml` 的 `version` 与
