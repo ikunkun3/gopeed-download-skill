@@ -257,6 +257,21 @@ class TestNormalize(unittest.TestCase):
             self.assertIsNotNone(got)
             self.assertEqual(got.resolve(), root.resolve())
 
+    def test_macos_app_bundle_resolves_to_MacOS_dir(self):
+        """macOS 的安装形态是 `Gopeed.app/Contents/MacOS/Gopeed`。
+
+        这条分支在 Windows 上平时跑不到，但 CI 有 macos-latest ——
+        `_normalize` 的 `.app` 处理要是坏了，macOS 用户传安装目录就会失败。
+        """
+        with tempfile.TemporaryDirectory() as d:
+            app = Path(d) / "Gopeed.app"
+            inner = app / "Contents" / "MacOS"
+            inner.mkdir(parents=True)
+            (inner / "Gopeed").write_bytes(b"\xcf\xfa\xed\xfe")
+            got = gc._normalize(app)
+            self.assertIsNotNone(got)
+            self.assertEqual(got.resolve(), inner.resolve())
+
 
 class TestLookLikeHome(unittest.TestCase):
     def test_storage_dir_counts(self):
