@@ -120,6 +120,12 @@ $env:GITHUB_TOKEN = (Get-Content .gh_token -Raw).Trim()
 `push.ps1` 会验证 token → 建仓库（已存在则复用）→ commit → push →
 **把 remote 里的 token 换回干净 URL**，不会留在 `.git/config` 里。
 
+脚本被执行策略拦的话：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\push.ps1
+```
+
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
