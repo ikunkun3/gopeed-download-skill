@@ -74,16 +74,16 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | `scripts/gopeed_modelscope.py` | 魔塔社区整仓库下载（递归列文件、按大小调连接数、跳过已存在） |
 | `gh_device_login.py` | 拿 GitHub device-flow token（发布本仓库用，非 skill 功能） |
 | `push.ps1` | 一条命令发到 GitHub（建仓库 + push + 抹掉 remote 里的 token） |
-| `tests/test_common.py` | 43 个离线单元测试 |
+| `tests/test_common.py` | 44 个离线单元测试 |
 | `tests/run.py` | 测试入口，带摘要 |
-| `tests/simulate_posix.py` | 在 Windows 上模拟 Linux/macOS 跑一遍，专抓平台写死的测试 |
+| `tests/simulate_posix.py` | 在 Windows 上冒充 Linux/macOS 跑一遍，专抓平台写死的测试 |
 
 只依赖 Python 标准库，3.10+。
 
 ## 测试
 
 ```bash
-python tests/run.py                  # 43 个离线用例，0.4 秒
+python tests/run.py                  # 44 个离线用例，0.4 秒
 python tests/run.py -v               # 逐条
 python tests/run.py TestParseBody    # 只跑一个类
 python tests/simulate_posix.py       # 在 Windows 上冒充 Linux/macOS 再跑一遍

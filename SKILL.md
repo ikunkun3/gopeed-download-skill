@@ -286,14 +286,33 @@ Gopeed 的 API 配置存在两处，两边都得对：
 gopeed-download/
 ├── SKILL.md
 ├── README.md
+├── CHANGELOG.md
 ├── LICENSE
-└── scripts/
-    ├── gopeed_common.py        # 地基：定位 / 启停 / 端口发现 / JSON-RPC
-    ├── gopeed_bootstrap.py     # 一条命令从「不知道在哪」到「MCP 可调用」
-    ├── gopeed_enable_api.py    # 开 API+MCP（REST 优先，改文件兜底）
-    ├── gopeed_mcp_register.py  # 注册进 dsh / claude / cursor / vscode
-    ├── gopeed_dl.py            # CLI 客户端（check/list/resolve/create/...）
-    └── gopeed_modelscope.py    # 魔塔社区整仓库下载
+├── pyproject.toml              # dependencies = []，不要求用户装包
+├── scripts/
+│   ├── gopeed_common.py        # 地基：定位 / 启停 / 端口发现 / JSON-RPC
+│   ├── gopeed_bootstrap.py     # 一条命令从「不知道在哪」到「MCP 可调用」
+│   ├── gopeed_enable_api.py    # 开 API+MCP（REST 优先，改文件兜底）
+│   ├── gopeed_mcp_register.py  # 注册进 dsh / claude / cursor / vscode
+│   ├── gopeed_dl.py            # CLI 客户端（check/list/resolve/create/...）
+│   └── gopeed_modelscope.py    # 魔塔社区整仓库下载
+├── tests/
+│   ├── test_common.py          # 44 个离线单元测试
+│   ├── run.py                  # 测试入口，带摘要
+│   └── simulate_posix.py       # 冒充 Linux/macOS 跑一遍，抓平台写死
+└── .github/workflows/ci.yml    # 3 系统 × 4 Python，ruff + 版本号一致性
 ```
 
 全部脚本只依赖标准库，Python 3.10+。
+
+### 改完之后怎么验
+
+```bash
+python tests/run.py                 # 44 个离线用例，0.4 秒，不需要 Gopeed 在跑
+python tests/simulate_posix.py --both   # 冒充 Linux 和 macOS 各跑一遍
+ruff check . && ruff format --check .
+```
+
+`simulate_posix.py` 是踩过坑才加的：一条测试写死了 `gopeed.exe`，Windows 上
+12 个 job 全绿、ubuntu/macos 上 6 个全红，而 `_exe_names()` 在 POSIX 上返回
+的是 `gopeed`。改完公共函数先跑这个，别等 CI。
