@@ -23,6 +23,16 @@
 
 约 4 倍，而且自带断点续传、checksum 校验、任务暂停/恢复、进度查询。
 
+## 安装
+
+```bash
+git clone https://github.com/ikunkun3/gopeed-download-skill.git
+cd gopeed-download-skill
+```
+
+当 skill 用的话，整个目录丢进技能目录即可（例如 `~/.dsh/skills/gopeed-download`），
+`SKILL.md` 的 frontmatter 会被自动识别。只依赖 Python 标准库，3.10+。
+
 ## 快速开始
 
 ```bash
@@ -58,6 +68,8 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | `scripts/gopeed_mcp_register.py` | 注册进 dsh / claude-code / claude-desktop / cursor / vscode |
 | `scripts/gopeed_dl.py` | CLI 客户端：check / list / resolve / create / status / speed / pause / resume / delete / wait |
 | `scripts/gopeed_modelscope.py` | 魔塔社区整仓库下载（递归列文件、按大小调连接数、跳过已存在） |
+| `gh_device_login.py` | 拿 GitHub device-flow token（发布本仓库用，非 skill 功能） |
+| `push.ps1` | 一条命令发到 GitHub（建仓库 + push + 抹掉 remote 里的 token） |
 
 只依赖 Python 标准库，3.10+。
 
@@ -91,6 +103,22 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | 变量 | 作用 |
 |---|---|
 | `GOPEED_HOME` / `GOPEED_DIR` / `GOPEED_PATH` | 显式指定 Gopeed 安装目录，跳过自动定位 |
+
+## 发布本仓库
+
+```powershell
+# 方式一：device flow，浏览器输 8 位码，不用手搓 PAT
+python gh_device_login.py
+$env:GITHUB_TOKEN = (Get-Content .gh_token -Raw).Trim()
+./push.ps1
+
+# 方式二：直接给 PAT（经典 token 勾 repo；fine-grained 需
+#         Contents: Read and write + Administration: Read and write）
+./push.ps1 -Token ghp_xxx
+```
+
+`push.ps1` 会验证 token → 建仓库（已存在则复用）→ commit → push →
+**把 remote 里的 token 换回干净 URL**，不会留在 `.git/config` 里。
 
 ## 许可
 

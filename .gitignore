@@ -19,3 +19,7 @@ venv/
 /downloads/
 *.part
 *.tmp
+
+# 凭据，别提交
+.gh_token
+.env
