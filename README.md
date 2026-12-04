@@ -1,7 +1,15 @@
 # gopeed-download
 
-一个给 AI 智能体用的 skill：**把下载交给本机的 Gopeed**，而不是让模型自己写
-`requests` 循环或 `curl`。附带**魔塔社区（ModelScope）整仓库模型下载**。
+**让 AI 智能体把「下载」这件事交给你本机的 Gopeed，而不是自己写 `requests`
+循环、`curl -O` 硬拉，或者干脆让你去浏览器里手点。**
+
+装上之后，你跟 AI 说「帮我下个电影」「下这个磁力」「把这个模型拉下来」
+「下个 Windows 镜像」，它会自己去把 Gopeed 找出来、把 API 和 MCP 打开、
+把端点注册进当前会话，然后建任务、报进度——全程你不用回答任何问题。
+
+下什么都能下：电影、电视剧、番剧、音乐、软件、系统镜像、游戏、电子书、
+数据集、AI 模型（gguf/safetensors/ckpt/onnx）、网盘直链、HTTP 直链、
+磁力链、BT 种子、ed2k。附带**魔塔社区（ModelScope）整仓库模型下载**。
 
 核心是三个「自动」：
 
@@ -11,6 +19,34 @@
 3. **自动开启 MCP 连接** —— 自动 `PUT /api/v1/config` 打开 `api.enable` +
    `api.mcpEnable`，自动探测端点，自动写进 dsh / Claude Code / Claude Desktop /
    Cursor / VS Code 的 MCP 配置。
+
+## 能下什么
+
+| 类型 | 例子 | 入口 |
+|---|---|---|
+| 影视 | 电影、电视剧、番剧、动漫、综艺、纪录片 | 磁力 / 种子 |
+| 音乐 | 专辑、单曲、无损、MV | 磁力 / 直链 |
+| 软件 | 安装包、绿色版、IDE、驱动 | HTTP 直链 |
+| 系统 | Windows ISO、Linux 发行版、PE | HTTP 直链（多连接优势最大） |
+| 游戏 | 免安装版、补丁、MOD | 磁力 / 网盘直链 |
+| 文档 | 电子书、PDF、论文、数据集 | HTTP 直链 |
+| AI 模型 | gguf / safetensors / ckpt / onnx | 魔塔整仓库 |
+| 其它 | 网盘直链、FTP、ed2k | 直接建任务 |
+
+## 只给了片名、没给链接怎么办
+
+这是最常见的用法：你说「帮我下个 XXX」，没有链接。
+
+SKILL.md 里写死了一条铁律：**先去找链接，不要空手问用户。** 具体做法：
+
+- **影视 / 音乐**：按「片名 + 年份 + 分辨率 + 磁力/种子」去搜 BT 索引站，
+  拿 `magnet:?xt=urn:btih:...`；搜到多个就挑做种多的那个。
+- **软件 / 系统镜像**：去官网或官方发布页（GitHub Releases、MSDN、发行版
+  mirror）拿直链，不要用第三方下载站的重打包版本。
+- **AI 模型**：`huggingface.co/<repo>` 或 `modelscope.cn/models/<repo>`，
+  魔塔走 `gopeed_modelscope.py`，HF 走 `.gitattributes` 里的 LFS 直链。
+- **确实找不到**：回报「没找到可下的源」，并说明试过哪些关键词/站点，
+  而不是让用户自己想。
 
 ## 为什么值得用 Gopeed
 

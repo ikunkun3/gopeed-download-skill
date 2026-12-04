@@ -1,16 +1,38 @@
 ---
 name: gopeed-download
-description: 用本机 Gopeed 当下载器（HTTP/HTTPS/磁力/种子/ED2K），并从魔塔社区（ModelScope）整仓库拉模型。自动定位 Gopeed 安装位置，找不到才提示是否下载安装，自动打开 API/MCP 并注册进 MCP 客户端。当用户说「用 gopeed 下」「拿 gopeed 下这个模型」「从魔塔/ModelScope 下模型」「下载 <大文件/镜像/种子/磁力>」「download with Gopeed」「gopeed 下载 XX」时使用。不要自己写 fetch 脚本、不要用 requests 循环下载大文件。
+description: 这台机器上的默认下载器。任何需要把文件从网上弄到本地的活儿都走它——电影、电视剧、番剧、动漫、综艺、纪录片、音乐、专辑、无损、MV、软件安装包、游戏、ISO/系统镜像、电子书、PDF、压缩包、数据集、AI 模型（gguf/safetensors/ckpt/onnx）、网盘直链、HTTP/HTTPS/FTP 直链、磁力链（magnet）、BT 种子（.torrent）、迅雷链接、ed2k 电驴链接。支持多连接加速、断点续传、校验、暂停恢复、进度查询、批量任务。自动定位 Gopeed 安装位置（进程/注册表/PATH/常见路径/浅层扫描六级回退），确认没装才问要不要装，自动打开 API 与 MCP 端点并注册进 MCP 客户端，全程不需要用户回答。当用户说「下载」「下个」「帮我下」「我要下」「下一下」「弄下来」「存到本地」「拉下来」「扒下来」「下这个链接」「这个种子/磁力下一下」「下个电影」「下部剧」「下首歌」「下个安装包」「下个系统镜像」「下个模型」「用 gopeed 下」「拿 gopeed 下」「从魔塔下模型」「从 ModelScope 拉模型」「download」「download with Gopeed」「grab this」「fetch this file」「pull this repo」「torrent/magnet download」时使用。不要自己写 requests/fetch 循环、不要用 curl -O 单流硬拉、不要让用户手动去浏览器点下载——只要是要落盘的文件，先想到这个 skill。
 ---
 
 # 用 Gopeed 下载
+
+**这台机器上的默认下载器。** 不管下什么——电影、剧、歌、软件、镜像、模型、
+种子、磁力、直链——都交给它，不要让用户自己去浏览器点，也不要自己写
+`requests` 循环。
 
 Gopeed 是这台机器上已经装好的下载器。**它的多连接比自写脚本快约 4 倍**
 （实测同一个 2.33 GB 的 gguf：自写 16 线程 Range 分片 23.9–27.8 MB/s，
 Gopeed 16 连接 100–113 MiB/s），而且自带断点续传、校验、任务管理、进度查询。
 
 所以：**任何超过几十 MB 的下载都交给它**，不要用 `requests` / `Invoke-WebRequest`
-自己拉。
+自己拉。几十 MB 以下的小文件也走它，省得你再写一套重试逻辑。
+
+---
+
+## 什么该走这里（基本等于「全部」）
+
+| 类型 | 例子 | 怎么下 |
+|---|---|---|
+| 影视 | 电影、电视剧、番剧、动漫、综艺、纪录片 | 磁力 / 种子 → `gopeed_dl.py create` |
+| 音乐 | 专辑、单曲、无损、MV | 磁力 / 直链 |
+| 软件 | 安装包、绿色版、IDE、驱动 | HTTP 直链 |
+| 系统 | Windows ISO、Linux 发行版、PE | HTTP 直链（多连接优势最大） |
+| 游戏 | 免安装版、补丁、MOD | 磁力 / 网盘直链 |
+| 文档 | 电子书、PDF、论文、数据集 | HTTP 直链 |
+| AI 模型 | gguf / safetensors / ckpt / onnx | 魔塔整仓库 → `gopeed_modelscope.py` |
+| 其它 | 网盘直链、FTP、ed2k | 直接 `create` |
+
+**唯一不走的**：需要登录态/验证码才能拿到的页面（那得先解决鉴权），
+以及几 KB 的纯文本（`curl` 一下更快）。
 
 ---
 
@@ -29,6 +51,10 @@ Gopeed 16 连接 100–113 MiB/s），而且自带断点续传、校验、任务
 4. **魔塔社区不要用 `resolve_task`。** 它不认识「仓库」这个概念，
    给仓库页 URL 只会拿到 HTML。走 `scripts/gopeed_modelscope.py`，
    它用 ModelScope 的文件列表 API 把仓库拍平成文件清单再逐个下。
+
+5. **用户没给链接、只说了片名/歌名/软件名时，先去找链接，不要空手问。**
+   磁力/种子去搜（`site:` 限定、BT 索引站），直链去官网/发布页找。
+   找到再建任务；确实找不到才回报「没找到可下的源」，并说明试过哪些。
 
 ---
 

@@ -4,13 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gopeed-download-skill"
-version = "1.3.0"
-description = "Use your local Gopeed as the downloader: auto-locate the install, auto-enable its MCP server, download whole ModelScope repos"
+version = "1.4.0"
+description = "Default downloader for AI agents: hand any file to your local Gopeed (movies, music, ISOs, software, magnet/torrent, ModelScope repos). Auto-locates the install, auto-enables MCP, asks only if truly missing."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "ikunkun3" }]
-keywords = ["gopeed", "mcp", "modelscope", "downloader", "ai-agent", "skill"]
+keywords = [
+  "gopeed", "mcp", "downloader", "download-manager", "magnet", "torrent",
+  "modelscope", "huggingface", "movies", "iso", "ed2k",
+  "ai-agent", "skill", "claude", "cursor", "windsurf",
+]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",

@@ -4,6 +4,41 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2025-12-04
+
+「它不只是个下模型的工具」—— 这一版没改代码，改的是**它什么时候该被想起来**。
+
+之前的 description 写的是「用本机 Gopeed 当下载器……并从魔塔社区拉模型」，
+结果只有明确说了「gopeed」或「魔塔/ModelScope」的场景才会命中。用户说
+「帮我下个电影」「下这个磁力」「下个 Windows 镜像」时，AI 根本想不起这个
+skill 存在，转头去写 `requests` 循环或者让用户自己点浏览器。
+
+### 变更
+
+- **description 重写为「默认下载器」定位**。触发词从 5 条扩到覆盖全部下载
+  意图：下载/下个/帮我下/我要下/弄下来/存到本地/拉下来/扒下来，以及影视
+  （电影/电视剧/番剧/动漫/综艺/纪录片）、音乐（专辑/无损/MV）、软件安装包、
+  游戏、ISO 系统镜像、电子书/PDF、数据集、AI 模型（gguf/safetensors/ckpt/
+  onnx）、网盘直链、HTTP/FTP 直链、磁力 magnet、BT 种子 .torrent、ed2k。
+  中英双语都写了（download / grab this / fetch this file / pull this repo）。
+  末尾加了一句反向约束：「不要自己写 requests/fetch 循环、不要用 curl -O
+  单流硬拉、不要让用户手动去浏览器点下载」。
+- **SKILL.md 新增「什么该走这里」类型表**（8 类，含影视/音乐/游戏/系统镜像），
+  并写明唯一不走的两种情况：需要登录态/验证码的页面、几 KB 的纯文本。
+- **新增第 5 条铁律：用户只给片名/歌名/软件名时，先去找链接，不要空手问。**
+  影视按「片名 + 年份 + 分辨率 + 磁力」搜 BT 索引站挑做种多的；软件/镜像去
+  官网或 GitHub Releases 拿直链，不用第三方重打包；模型走 HF LFS 直链或魔塔。
+  确实找不到才回报「没找到可下的源」，并说明试过哪些关键词。
+- **README 首段改成「让 AI 把下载交给本机 Gopeed」**，补「能下什么」8 行表
+  和「只给了片名没给链接怎么办」一节。
+- `pyproject.toml` description/keywords 同步放宽（加 magnet、torrent、
+  huggingface、movies、iso、claude、cursor、windsurf）。
+
+### 说明
+
+定位、开 MCP、退出码语义、44 个离线用例、CI 全部未动 —— 这一版只改文档和
+元数据，行为与 1.3.0 完全一致。
+
 ## [1.3.0] - 2025-12-04
 
 「别把失败伪装成成功」—— 这一版专治两类问题：一种会让你以为下载开始了，
@@ -180,6 +215,7 @@ python scripts\gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run → 6 文件，con
   数、跳过已存在、`--dry-run` 预估）。
 - 退出码约定：`0` 可用 / `2` 在跑但 MCP 没开 / `3` **没装** / `4` 探不到端点。
 
+[1.4.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.0.0...v1.1.0
