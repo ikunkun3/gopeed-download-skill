@@ -12,7 +12,10 @@ import urllib.parse
 import urllib.request
 
 CLIENT_ID = "178c6fc778ccc68e1d6a"  # GitHub CLI 的公开 client_id
-SCOPES = "repo read:org"
+# workflow 必须显式申请：不带的 token 推 .github/workflows/*.yml 会被
+# "refusing to allow an OAuth App to create or update workflow ... without
+# `workflow` scope" 挡下来，而错误信息只在 push 时才出现。
+SCOPES = "repo read:org workflow"
 
 
 def _post(url, data):

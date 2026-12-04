@@ -129,6 +129,11 @@ CI 跑 3 个系统 × 4 个 Python 版本（3.10–3.13），外加 ruff 和
   404。
 - **`taskkill` 不加 `/T` 会留子进程**；Linux 上直接 SIGKILL 会打断 bbolt
   事务，可能丢配置。
+- **OAuth token 缺 `workflow` scope 就推不了 `.github/workflows/`**。报错是
+  `refusing to allow an OAuth App to create or update workflow ... without
+  'workflow' scope`，而且**只在 push 那一刻才炸** —— 本地测试全绿、commit
+  正常、`gh api user` 也通，你根本不会想到是权限问题。device flow 的
+  `scope` 里要显式写 `workflow`（默认的 `repo` 不含它）。
 
 ## 环境变量
 
