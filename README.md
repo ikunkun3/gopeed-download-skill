@@ -1,0 +1,97 @@
+# gopeed-download
+
+一个给 AI 智能体用的 skill：**把下载交给本机的 Gopeed**，而不是让模型自己写
+`requests` 循环或 `curl`。附带**魔塔社区（ModelScope）整仓库模型下载**。
+
+核心是三个「自动」：
+
+1. **自动定位 Gopeed** —— 不写死 `D:\ai\gopeed`，从进程/注册表/PATH/常见路径/
+   浅层扫描六级回退去找；端口也从「进程实际 LISTENING 的端口」里枚举，不硬编码 9999。
+2. **确实没装才提示下载** —— 定位失败才问用户，其它失败都是配置问题，有对应修复命令。
+3. **自动开启 MCP 连接** —— 自动 `PUT /api/v1/config` 打开 `api.enable` +
+   `api.mcpEnable`，自动探测端点，自动写进 dsh / Claude Code / Claude Desktop /
+   Cursor / VS Code 的 MCP 配置。
+
+## 为什么值得用 Gopeed
+
+同一台机器、同一个 ModelScope 上的 2.33 GB gguf 文件：
+
+| 下载器 | 速度 |
+|---|---|
+| 自写 16 线程 Range 分片 | 23.9 – 27.8 MB/s |
+| **Gopeed（16 连接）** | **100 – 113 MiB/s** |
+
+约 4 倍，而且自带断点续传、checksum 校验、任务暂停/恢复、进度查询。
+
+## 快速开始
+
+```bash
+# 1. 一条命令搞定：定位 → 启动 → 开 API/MCP → 验证
+python scripts/gopeed_bootstrap.py
+
+# 2. 注册进你的 MCP 客户端（可选，但注册后 AI 能直接调工具）
+python scripts/gopeed_mcp_register.py --target dsh      # 或 claude-code / all
+
+# 3. 下载
+python scripts/gopeed_dl.py create "https://example.com/big.iso" --path D:\dl --conn 16
+
+# 4. 魔塔社区整仓库模型
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
+```
+
+`gopeed_bootstrap.py` 的退出码：
+
+| 码 | 含义 |
+|---|---|
+| 0 | 可用 |
+| 2 | 进程在跑但 MCP 没开 → `gopeed_enable_api.py --restart` |
+| 3 | **没装** → 这时才提示用户安装 |
+| 4 | 在跑但探不到端点 → 看 SKILL.md 的修复表 |
+
+## 脚本一览
+
+| 文件 | 作用 |
+|---|---|
+| `scripts/gopeed_common.py` | 地基。定位安装、启停进程、端口发现、JSON-RPC 封装 |
+| `scripts/gopeed_bootstrap.py` | 一条命令从「不知道在哪」到「MCP 可调用」 |
+| `scripts/gopeed_enable_api.py` | 开 API + MCP（REST 优先，改文件兜底且强制备份） |
+| `scripts/gopeed_mcp_register.py` | 注册进 dsh / claude-code / claude-desktop / cursor / vscode |
+| `scripts/gopeed_dl.py` | CLI 客户端：check / list / resolve / create / status / speed / pause / resume / delete / wait |
+| `scripts/gopeed_modelscope.py` | 魔塔社区整仓库下载（递归列文件、按大小调连接数、跳过已存在） |
+
+只依赖 Python 标准库，3.10+。
+
+## 踩过的坑（都写进代码注释了）
+
+- **`opts` 是 `additionalProperties: false`**：多一个字段整个 `create_task`
+  被拒，返回 `{"_text": "validating ..."}` 而不是 `{"id": ...}`，任务不会建。
+  没有 `skipIfExists`。
+- **`get_task_status` 返回两层 `status`**：外层对象、内层字符串，不拆一层
+  格式化会 `TypeError: unsupported format string passed to dict.__format__`。
+- **`list_tasks` 的 `meta` 是 `null`**：名字在 `inner(t)["name"]`，
+  而 `get_task_status` 压根没有 name。
+- **`api.enable` 和 `api.mcpEnable` 是两个独立开关**：只开前者，
+  REST 200 但 `/mcp` 404。
+- **`address` 为 `127.0.0.1:0` 表示随机端口**：这是「Gopeed 明明开着却连不上」
+  的头号原因。别改文件，枚举进程 LISTENING 端口即可。
+- **`storage/database.hive` 是私有格式**，值是 4 字节小端长度前缀 + JSON，
+  改值必须同步改长度。优先用 REST 写配置。
+- **`storage/gopeed.db` 不是 SQLite**（bbolt），`sqlite3` 打开会
+  `file is not a database`。
+- **`gopeed.exe --help` 会挂死**，它是 GUI 程序，没有 CLI 帮助。
+- **ModelScope 的 `Sha256` 是 12 位短哈希**，不能当完整 sha256 喂给
+  Gopeed 的 `checksum`，否则永远校验失败。
+- **ModelScope 文件列表不递归**：`Type: "tree"` 的子目录要用 `Root=` 再请求一次。
+- **DSH 的 `cordis.patch.yml` 是顶层 YAML 数组**，MCP 条目挂在 `- insert:`
+  下缩进 4 空格。直接 append 到文件末尾会挂到最后一个顶层条目下面，整份
+  patch 解析失败。
+
+## 环境变量
+
+| 变量 | 作用 |
+|---|---|
+| `GOPEED_HOME` / `GOPEED_DIR` / `GOPEED_PATH` | 显式指定 Gopeed 安装目录，跳过自动定位 |
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

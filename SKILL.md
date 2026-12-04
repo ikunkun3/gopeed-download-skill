@@ -1,0 +1,299 @@
+---
+name: gopeed-download
+description: 用本机 Gopeed 当下载器（HTTP/HTTPS/磁力/种子/ED2K），并从魔塔社区（ModelScope）整仓库拉模型。自动定位 Gopeed 安装位置，找不到才提示是否下载安装，自动打开 API/MCP 并注册进 MCP 客户端。当用户说「用 gopeed 下」「拿 gopeed 下这个模型」「从魔塔/ModelScope 下模型」「下载 <大文件/镜像/种子/磁力>」「download with Gopeed」「gopeed 下载 XX」时使用。不要自己写 fetch 脚本、不要用 requests 循环下载大文件。
+---
+
+# 用 Gopeed 下载
+
+Gopeed 是这台机器上已经装好的下载器。**它的多连接比自写脚本快约 4 倍**
+（实测同一个 2.33 GB 的 gguf：自写 16 线程 Range 分片 23.9–27.8 MB/s，
+Gopeed 16 连接 100–113 MiB/s），而且自带断点续传、校验、任务管理、进度查询。
+
+所以：**任何超过几十 MB 的下载都交给它**，不要用 `requests` / `Invoke-WebRequest`
+自己拉。
+
+---
+
+## 铁律（照做，不要跳步）
+
+1. **先跑 `scripts/gopeed_bootstrap.py`，不要一上来就猜端口。**
+   Gopeed 的 API 端口可能是随机的（配置里 `address` 为 `127.0.0.1:0`），
+   硬编码 9999 会直接扑空。bootstrap 会自动定位安装、必要时启动、
+   枚举真实监听端口、把 API/MCP 打开、最后验证工具可调用。
+
+2. **只有 bootstrap 返回「没装」（退出码 3）时，才去问用户要不要下载。**
+   其它任何失败都不该问安装 —— 那是配置问题，见下面的修复表。
+
+3. **不要自己拼 API 请求。** 用 `scripts/gopeed_dl.py` 或直接调 MCP 工具。
+
+4. **魔塔社区不要用 `resolve_task`。** 它不认识「仓库」这个概念，
+   给仓库页 URL 只会拿到 HTML。走 `scripts/gopeed_modelscope.py`，
+   它用 ModelScope 的文件列表 API 把仓库拍平成文件清单再逐个下。
+
+---
+
+## 第 0 步：自动定位 + 自动开 MCP（默认动作，无条件先跑）
+
+```bash
+python scripts/gopeed_bootstrap.py
+```
+
+它按这个顺序自动找 Gopeed，**全程不需要用户回答**：
+
+| 顺序 | 来源 | 说明 |
+|---|---|---|
+| 1 | 环境变量 `GOPEED_HOME` / `GOPEED_DIR` / `GOPEED_PATH` | 用户显式指定优先 |
+| 2 | 运行中的进程 | `Get-Process gopeed` 的 `Path`，最权威 |
+| 3 | Windows 注册表卸载项 | `InstallLocation` / `DisplayIcon` |
+| 4 | `PATH` | `shutil.which("gopeed.exe")` |
+| 5 | 常见安装路径 | `%LOCALAPPDATA%\Programs\gopeed`、`C:\Program Files\Gopeed`、`D:\ai\gopeed`、scoop/brew 落点等 |
+| 6 | 浅层磁盘扫描 | 最多 3 层，跳过 windows/appdata/node_modules 等 |
+
+找到之后它自动做三件事：
+
+- **没在跑就启动**（`DETACHED_PROCESS`，不挡终端），等到进程出现；
+- **打开 API + MCP**：优先走 `PUT /api/v1/config` 把
+  `api.enable` 和 `api.mcpEnable` 都置 `true`，`address` 固定为 `127.0.0.1:9999`；
+  REST 完全不可达时才退到改 `storage/database.hive` / `storage/gopeed.db`
+  （改前强制备份）；
+- **验证**：POST `initialize` + `tools/list`，打印 10 个工具名。
+
+退出码：
+
+| 码 | 含义 | 下一步 |
+|---|---|---|
+| 0 | 可用 | 直接下 |
+| 2 | 进程在跑但 MCP 没开 | `python scripts/gopeed_enable_api.py --restart` |
+| 3 | **没装** | 这时才问用户要不要装（见下） |
+| 4 | 在跑但探不到端点 | 看下面的修复表 |
+
+输出示例：
+
+```
+{"ok": true, "located": {"found": true, "home": "D:\\ai\\gopeed",
+ "exe": "D:\\ai\\gopeed\\gopeed.exe", "storage": "D:\\ai\\gopeed\\storage",
+ "hive": "...\\database.hive", "db": "...\\gopeed.db", "source": "process"},
+ "running": true, "pid": 51228, "listeningPorts": [9999],
+ "endpoint": "http://127.0.0.1:9999/mcp", "serverInfo": {"name": "gopeed", "version": "2.0.0"}}
+```
+
+---
+
+## 第 1 步：只在「确实没装」时才问用户
+
+`gopeed_bootstrap.py` 退出码为 3 时，把下面这段话原样发给用户，**等回答再动手**：
+
+> 这台机器上没找到 Gopeed。它能把大文件下载速度提到自写脚本的 4 倍左右，
+> 并且支持断点续传和校验。要我装一个吗？
+>
+> - 便携版（免安装，推荐）：从 https://github.com/GopeedLab/gopeed/releases/latest
+>   下 `gopeed-v*-windows-amd64.zip`，解压到 `D:\ai\gopeed` 即可
+> - 包管理器：`winget install GopeedLab.Gopeed` / `scoop install gopeed`
+> - macOS：`brew install --cask gopeed`
+>
+> 装完回我一声，我自动接上。
+
+**用户同意后**：
+
+```bash
+winget install GopeedLab.Gopeed        # 或按用户选择的方案
+python scripts/gopeed_bootstrap.py     # 装完重跑，自动接管
+```
+
+**用户拒绝后**：退回单流 `curl -L -C -` 或 Python `requests` 流式下载，
+并在回复里明确说「这次是单流下载，速度会比 Gopeed 慢」。
+
+除了这个场景，**任何情况下都不要主动提安装**。
+
+---
+
+## 第 2 步：把 MCP 注册进客户端（让 AI 自己能调工具）
+
+`gopeed_bootstrap.py` 只保证端点活着；要让当前 AI 会话**直接**看到
+`create_task` 这些工具，需要把端点写进 MCP 客户端配置：
+
+```bash
+python scripts/gopeed_mcp_register.py --target detect          # 先看各客户端在哪
+python scripts/gopeed_mcp_register.py --target dsh             # DeepSeek Harness
+python scripts/gopeed_mcp_register.py --target claude-code
+python scripts/gopeed_mcp_register.py --target claude-desktop
+python scripts/gopeed_mcp_register.py --target cursor
+python scripts/gopeed_mcp_register.py --target all             # 全写
+python scripts/gopeed_mcp_register.py --target dsh --dry-run   # 只看不改
+python scripts/gopeed_mcp_register.py --target dsh --remove    # 撤销
+```
+
+它做的事：
+
+- 写入的 `url` 是**当场探测到的真实端点**，不是写死的 9999；
+- 写前备份（`*.bak-gopeed`），只动 `gopeed` 这一条，其它条目原样保留；
+- 幂等：已存在就更新 url，不会重复插入。
+
+各客户端落点：
+
+| target | 文件 | 结构 |
+|---|---|---|
+| dsh | `~/.dsh/profiles/desktop/cordis.patch.yml` | YAML 顶层 `- insert:` 列表，元素 `id: mcp-gopeed` |
+| claude-code | `<cwd>/.mcp.json` 或 `~/.claude.json` | JSON `mcpServers` |
+| claude-desktop | `%APPDATA%/Claude/claude_desktop_config.json` | JSON `mcpServers` |
+| cursor | `<cwd>/.cursor/mcp.json` 或 `~/.cursor/mcp.json` | JSON `mcpServers` |
+| vscode | `<cwd>/.vscode/mcp.json` | JSON `servers` |
+
+**DSH 有个坑**：`cordis.patch.yml` 是顶层 YAML 数组，MCP 条目挂在
+`- insert:` 下面且缩进 4 空格。直接 append 到文件末尾会挂到最后一个顶层
+条目的 mapping 下，整份 patch 解析失败。脚本用 `_insert_list_end()`
+找 insert 块的最后一行再插进去；写完可以用
+`python -c "import yaml;yaml.safe_load(open(p,encoding='utf-8'))"` 验一下。
+
+写完后**多数客户端要重启**才加载新条目。如果当前会话里已经能直接看到
+`mcp__gopeed__*` 工具，就说明注册成功、不用再走 CLI 脚本。
+
+---
+
+## 第 3 步：下载
+
+### 3a. 普通 URL / 磁力 / 种子 / ED2K
+
+```bash
+python scripts/gopeed_dl.py check                      # 确认端点
+python scripts/gopeed_dl.py resolve <url>              # 看资源元数据、选文件
+python scripts/gopeed_dl.py create <url> --path D:\dl --conn 16
+python scripts/gopeed_dl.py create <url> --sha256 <hash>   # 让它自己校验
+python scripts/gopeed_dl.py list --status running,wait,done
+python scripts/gopeed_dl.py status <task_id> --raw
+python scripts/gopeed_dl.py speed
+python scripts/gopeed_dl.py wait <task_id> --timeout 1800
+python scripts/gopeed_dl.py pause|resume|delete <task_id>
+```
+
+如果 MCP 工具已在会话里（`mcp__gopeed__create_task` 等），**优先直接调工具**，
+不用再 shell 出去。
+
+### 3b. 魔塔社区（ModelScope）整仓库模型
+
+```bash
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B
+python scripts/gopeed_modelscope.py https://modelscope.cn/models/Qwen/Qwen3-0.6B
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run          # 先看计划
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --include safetensors,json
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --exclude .gitattributes,README.md
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --min-size 1M      # 跳过小配置
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --rev v1.0
+python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --wait             # 建完守着看进度
+python scripts/gopeed_modelscope.py --list-local                       # 看已有任务
+```
+
+它做的事：递归列仓库所有 blob（子目录用 `Root=` 展开）→ 拼文件级下载 URL →
+按大小自动降连接数（<1 MiB 用 4 连接，<32 MiB 用 8，其余 16）→ 逐个建任务 →
+本地已存在且 size 相同的跳过。
+
+ModelScope API 形状（实测）：
+
+```
+GET https://modelscope.cn/api/v1/models/{repo}/repo/files?Revision={rev}&Root={subdir}
+→ {"Code":200,"Success":true,"Data":{"Files":[
+     {"Type":"blob","Path":"model.safetensors","Size":988097824,"Sha256":"fdf756fa..."}]}}
+```
+
+- `Type` 只有 `blob` 和 `tree`；`tree` 不自动展开，必须 `Root=子目录` 再请求。
+- `Path` 已含子目录前缀，直接拼本地路径。
+- `Sha256` 是 **12 位短哈希**，不是完整 sha256，**不能**喂给 Gopeed 的
+  `checksum`（会永远校验失败）。所以只按 size 判完整。
+- 下载 URL 两种都能用，默认用 A（HEAD 会返 `Accept-Ranges: bytes` 和
+  `Content-Length`，多连接分片依赖它）：
+  - A `https://modelscope.cn/api/v1/models/{repo}/repo?Revision={rev}&FilePath={path}`
+  - B `https://modelscope.cn/models/{repo}/resolve/{rev}/{path}`（HEAD 不给 Content-Length）
+
+### 3c. 批量清单
+
+如果有一份 manifest（`{base, groups:[{label, files:[{path,url,size,sha256}]}]}`），
+直接读它逐个建任务。注意 `path` **已经是相对 models 根的完整相对路径**，
+`dest = Path(manifest["base"]) / f["path"]`，不要再拼一次 `local_dir`。
+
+---
+
+## MCP 工具速查（10 个，参数形状实测）
+
+| 工具 | 关键参数 |
+|---|---|
+| `create_task` | `{req:{url}, opts:{path,name,skipAutoCategorize,extra:{connections,checksum}}}` → `{"id": "..."}` |
+| `resolve_task` | `{req:{url}}` |
+| `list_tasks` | `{status:["running","wait","pause","error","done"]}` |
+| `get_task` | `{id}` |
+| `get_task_status` | `{id}` → `{"status":{status,downloaded,total,speed,files[]}}` |
+| `get_task_stats` | `{id}` → 协议级统计（HTTP 连接数 / BT peer） |
+| `get_download_speed` | 无 → `{"activeTaskCount":0,"totalSpeed":0}` |
+| `pause_task` / `continue_task` / `delete_task` | `{id}`，`delete` 另有 `{force}` |
+
+### 三个会直接报错的坑
+
+1. **`opts` 是 `additionalProperties: false`。** 多一个字段整个请求被拒，
+   返回 `{"_text": "validating ...: unexpected additional properties [\"xxx\"]"}`
+   且**任务不会建**。合法字段只有
+   `name / path / asDefaultPath / skipAutoCategorize / selectFiles / extra`，
+   `extra` 里只有 `connections / autoTorrent / deleteTorrentAfterDownload /
+   autoExtract / archivePassword / deleteAfterExtract / checksum`。
+   **没有 `skipIfExists`** —— 想跳过已存在文件自己比 size。
+
+2. **`get_task_status` 返回两层 `status`。** 外层是对象，内层才是字符串：
+   `{"status": {"status": "done", "downloaded": 726, ...}}`。
+   直接 `f"{st:8}"` 会 `TypeError: unsupported format string passed to
+   dict.__format__`。一律先 `inner()` 拆一层。
+
+3. **`list_tasks` 里 `meta` 是 `null`。** 任务名在拆一层之后的 `name` 字段，
+   写 `t["meta"]["name"]` 会 `TypeError: 'NoneType' object is not
+   subscriptable`。而 `get_task_status` 的返回里**根本没有 name**。
+
+---
+
+## 配置双写与「API 明明开了却连不上」
+
+Gopeed 的 API 配置存在两处，两边都得对：
+
+| 文件 | 记录 | 内容 |
+|---|---|---|
+| `storage/database.hive` | `startConfig` | `{"network":"tcp","address":"127.0.0.1:9999","apiToken":""}` |
+| `storage/gopeed.db`（bbolt，**不是 SQLite**） | settings | `"api":{"enable":true,"mcpEnable":true,"network":"tcp","address":"127.0.0.1:9999","token":""}` |
+
+- `enable` 和 `mcpEnable` 是**两个独立开关**。只开 `enable`：REST 通、
+  `/mcp` 404。两个都要 `true`。
+- `address` 为 `127.0.0.1:0` 表示**每次启动随机端口** —— 这是
+  「Gopeed 开着但没有 API」的头号原因。不用改文件：`discover()` 会枚举
+  进程实际 LISTENING 的端口逐个探测。
+- `hive` 是私有格式：`51 00 00 00` 文件头 + `01 0b "startConfig"` + `04`
+  + **4 字节小端值长度** + JSON。改值必须同步改长度前缀，否则 Gopeed 起不来。
+  所以 `gopeed_enable_api.py` 优先走 `PUT /api/v1/config`，改文件只是兜底且强制备份。
+- `gopeed.db` 用 `sqlite3` 打开会 `file is not a database`（它是 bbolt）。
+  不要试图 SQL 改它。
+
+## 修复表
+
+| 症状 | 处理 |
+|---|---|
+| `ConnectionRefused` | Gopeed 没启动 → `gopeed_bootstrap.py` |
+| `/mcp` 返回 404，`/api/v1/info` 200 | `mcpEnable` 没开 → `gopeed_enable_api.py --restart` |
+| 端口连不上但进程在跑 | 端口是随机的 → 别硬编码，跑 `gopeed_bootstrap.py` 重新探 |
+| 写入配置后仍不生效 | `gopeed_enable_api.py --restart`（配置要重启才重建监听） |
+| `gopeed.exe --help` 挂死 | 它是 GUI 程序，没有 CLI 帮助。别这么调 |
+| 大文件下到一半 error | `gopeed_dl.py status <id> --raw` 看 `files[]` 哪片坏了，`delete --force` 重下 |
+
+---
+
+## 目录结构
+
+```
+gopeed-download/
+├── SKILL.md
+├── README.md
+├── LICENSE
+└── scripts/
+    ├── gopeed_common.py        # 地基：定位 / 启停 / 端口发现 / JSON-RPC
+    ├── gopeed_bootstrap.py     # 一条命令从「不知道在哪」到「MCP 可调用」
+    ├── gopeed_enable_api.py    # 开 API+MCP（REST 优先，改文件兜底）
+    ├── gopeed_mcp_register.py  # 注册进 dsh / claude / cursor / vscode
+    ├── gopeed_dl.py            # CLI 客户端（check/list/resolve/create/...）
+    └── gopeed_modelscope.py    # 魔塔社区整仓库下载
+```
+
+全部脚本只依赖标准库，Python 3.10+。

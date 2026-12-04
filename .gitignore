@@ -1,0 +1,21 @@
+# 二进制/缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 备份文件（脚本运行时会生成 *.bak-gopeed）
+*.bak
+*.bak-gopeed
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# 下载产物
+/downloads/
+*.part
+*.tmp
