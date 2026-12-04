@@ -8,6 +8,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 连推几个 commit 时，旧的排队任务应当让位。没有这段，每次 push 都往队列里
+# 塞 13 个 job，前一批还在排队就开始跑下一批，runner 紧张时要等很久。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: py${{ matrix.python }} / ${{ matrix.os }}
