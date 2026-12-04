@@ -113,6 +113,14 @@ def cmd_create(a) -> int:
         opts["path"] = a.path
     if a.name:
         opts["name"] = a.name
+    if a.select:
+        # 只下指定的文件（索引来自 resolve 的 files[].index）。
+        # 种子/磁力里塞了样片、字幕、NFO 时用它挑。
+        try:
+            opts["selectFiles"] = [int(x) for x in a.select.split(",") if x.strip()]
+        except ValueError:
+            print("--select 只接受逗号分隔的整数索引，例如 --select 0,2,5", file=sys.stderr)
+            return 1
     extra: dict = {}
     if a.conn:
         extra["connections"] = a.conn
@@ -205,6 +213,11 @@ def main() -> int:
     cp.add_argument("--name")
     cp.add_argument("--conn", type=int, default=16)
     cp.add_argument("--sha256")
+    cp.add_argument(
+        "--select",
+        metavar="0,2,5",
+        help="只下这些文件索引（来自 resolve 的 files[].index），种子/磁力选集用",
+    )
     cp.set_defaults(fn=cmd_create)
 
     sp = sub.add_parser("status")

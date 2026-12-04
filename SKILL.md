@@ -185,6 +185,7 @@ python scripts/gopeed_dl.py check                      # 确认端点
 python scripts/gopeed_dl.py resolve <url>              # 看资源元数据、选文件
 python scripts/gopeed_dl.py create <url> --path D:\dl --conn 16
 python scripts/gopeed_dl.py create <url> --sha256 <hash>   # 让它自己校验
+python scripts/gopeed_dl.py create "magnet:?xt=urn:btih:..." --select 0,2,5   # 选集
 python scripts/gopeed_dl.py list --status running,wait,done
 python scripts/gopeed_dl.py status <task_id> --raw
 python scripts/gopeed_dl.py speed
@@ -236,6 +237,70 @@ GET https://modelscope.cn/api/v1/models/{repo}/repo/files?Revision={rev}&Root={s
 如果有一份 manifest（`{base, groups:[{label, files:[{path,url,size,sha256}]}]}`），
 直接读它逐个建任务。注意 `path` **已经是相对 models 根的完整相对路径**，
 `dest = Path(manifest["base"]) / f["path"]`，不要再拼一次 `local_dir`。
+
+### 3d. 只给了名字，没给链接（最常见的入口）
+
+用户说「帮我下个流浪地球 2」「下个 Ubuntu 24.04」「把 Qwen3 拉下来」——
+**没有链接。这时先去找源，不要空手问用户。**
+
+**影视 / 音乐 / 番剧**
+
+按这个组合去搜，拿到 `magnet:?xt=urn:btih:...`：
+
+```
+"<片名> <年份> 1080p 磁力"
+"<片名> <年份> 2160p HDR 种子"
+"<番剧名> <季> BDRip magnet"
+site:bt.<索引站域名> <片名>
+```
+
+挑选原则（按顺序）：
+
+1. **做种数**（seeders）多的优先 —— 没人做种下到 99% 会卡死。
+2. 分辨率 / 编码匹配用户要求；没要求就挑 `1080p` + `x264/x265`。
+3. 单集 vs 合集：剧集优先整季包，省得建几十个任务。
+4. 中文用户常见需求：`中字` / `内封字幕` / `国粤双语` 写进关键词。
+
+拿到磁力后**先 `resolve` 看文件清单**再 `create`：
+
+```bash
+python scripts/gopeed_dl.py resolve "magnet:?xt=urn:btih:..."      # 看有哪些文件、多大
+python scripts/gopeed_dl.py create "magnet:?xt=urn:btih:..." --path D:\dl\movies
+```
+
+剧集包文件多，用 `--select` 只挑要的集（索引来自 `resolve` 的输出）。
+
+**软件 / 系统镜像**
+
+去**官方**发布页拿直链，不要用第三方下载站的重打包版本：
+
+| 东西 | 去哪 |
+|---|---|
+| Windows ISO | `https://www.microsoft.com/software-download/windows11` |
+| Linux 发行版 | 官方 mirror 列表（`ubuntu.com/download`、`fedoraproject.org`） |
+| 开源软件 | GitHub `releases/latest` 的 `browser_download_url` |
+| 商业软件试用版 | 厂商官网 download 页 |
+
+GitHub 上的用 API 拿真实直链，比在 HTML 里正则可靠：
+
+```bash
+curl -s https://api.github.com/repos/<owner>/<repo>/releases/latest \
+  | python -c "import json,sys;[print(a['browser_download_url']) for a in json.load(sys.stdin)['assets']]"
+```
+
+**AI 模型**
+
+- 魔塔：`gopeed_modelscope.py <owner>/<repo>`（本 skill 自带，直接可用）。
+- HuggingFace：仓库页的 `?download=true` 直链，例如
+  `https://huggingface.co/<repo>/resolve/main/<file>?download=true`。
+  大文件走 LFS，这条 URL 会 302 到 CDN，Gopeed 跟得上。
+  国内慢的话加镜像前缀 `https://hf-mirror.com/<repo>/resolve/main/<file>`。
+
+**找不到怎么办**
+
+回报「没找到可下的源」，并列出试过的关键词和站点。**不要**编一个看起来
+像真的磁力哈希 —— 无效哈希会让 Gopeed 建出永远 0% 的任务，比直接说没找到
+糟糕得多。
 
 ---
 
