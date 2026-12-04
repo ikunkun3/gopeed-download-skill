@@ -39,6 +39,9 @@ cd gopeed-download-skill
 # 1. 一条命令搞定：定位 → 启动 → 开 API/MCP → 验证
 python scripts/gopeed_bootstrap.py
 
+# 端点没开就自动开（省一步）
+python scripts/gopeed_bootstrap.py --auto-enable
+
 # 2. 注册进你的 MCP 客户端（可选，但注册后 AI 能直接调工具）
 python scripts/gopeed_mcp_register.py --target dsh      # 或 claude-code / all
 
@@ -54,9 +57,10 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | 码 | 含义 |
 |---|---|
 | 0 | 可用 |
-| 2 | 进程在跑但 MCP 没开 → `gopeed_enable_api.py --restart` |
+| 2 | 进程在跑但 MCP 没开 → 加 `--auto-enable`，或 `gopeed_enable_api.py --restart` |
 | 3 | **没装** → 这时才提示用户安装 |
 | 4 | 在跑但探不到端点 → 看 SKILL.md 的修复表 |
+| 5 | 目标端口被别的进程占了 → `--port 19999` |
 
 ## 脚本一览
 
@@ -70,8 +74,26 @@ python scripts/gopeed_modelscope.py Qwen/Qwen3-0.6B --out D:\models
 | `scripts/gopeed_modelscope.py` | 魔塔社区整仓库下载（递归列文件、按大小调连接数、跳过已存在） |
 | `gh_device_login.py` | 拿 GitHub device-flow token（发布本仓库用，非 skill 功能） |
 | `push.ps1` | 一条命令发到 GitHub（建仓库 + push + 抹掉 remote 里的 token） |
+| `tests/test_common.py` | 41 个离线单元测试 |
+| `tests/run.py` | 测试入口，带摘要 |
 
 只依赖 Python 标准库，3.10+。
+
+## 测试
+
+```bash
+python tests/run.py            # 41 个离线用例，0.4 秒
+python tests/run.py -v         # 逐条
+python tests/run.py TestParseBody   # 只跑一个类
+```
+
+**不连网、不需要装 Gopeed**。测的是纯函数和被临时文件伪造的 IO，所以 CI 里
+没有 Gopeed 进程也不会红。真正要连 `127.0.0.1:9999` 的部分属于集成测试，由
+`scripts/gopeed_bootstrap.py` 自己覆盖。
+
+CI 跑 3 个系统 × 4 个 Python 版本（3.10–3.13），外加 ruff 和
+**版本号一致性检查**：`pyproject.toml` 的 `version` 与
+`scripts/gopeed_common.py` 的 `version()` 不一致就红。
 
 ## 踩过的坑（都写进代码注释了）
 

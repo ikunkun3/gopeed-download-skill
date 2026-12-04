@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gopeed-download-skill"
+version = "1.2.0"
+description = "Use your local Gopeed as the downloader: auto-locate the install, auto-enable its MCP server, download whole ModelScope repos"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ikunkun3" }]
+keywords = ["gopeed", "mcp", "modelscope", "downloader", "ai-agent", "skill"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "License :: OSI Approved :: MIT License",
+]
+dependencies = []          # 只用标准库，这是刻意的：skill 不该要求用户装包
+
+[project.urls]
+Homepage = "https://github.com/ikunkun3/gopeed-download-skill"
+Changelog = "https://github.com/ikunkun3/gopeed-download-skill/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ikunkun3/gopeed-download-skill/issues"
+
+# 这些脚本是「拿来直接跑」的，不是要装的库，所以不做 entry_points。
+[tool.setuptools]
+packages = []
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [".git", "__pycache__", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = [
+  "E501",    # 长行交给 formatter，中文注释硬断行反而难读
+  "B008",    # 参数默认值调用函数（argparse 习惯写法）
+  "RUF001",  # 中文全角标点在字符串里是故意的
+  "RUF002",
+  "RUF003",
+  "SIM105",  # contextlib.suppress 会掩盖真正想看的异常上下文
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]      # 测试里当然用 assert
+"gh_device_login.py" = ["S310", "S113"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+addopts = "-q"

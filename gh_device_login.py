@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """GitHub device-flow 登录：不用手搓 PAT，浏览器输 8 位码就行。
 
-    python gh_device_login.py            # 拿码 → 打印 → 轮询 → 存 token
-    python gh_device_login.py --token    # 只打印拿到的 token
+python gh_device_login.py            # 拿码 → 打印 → 轮询 → 存 token
+python gh_device_login.py --token    # 只打印拿到的 token
 """
+
 import json
 import sys
 import time
@@ -17,16 +18,16 @@ SCOPES = "repo read:org"
 def _post(url, data):
     body = urllib.parse.urlencode(data).encode()
     req = urllib.request.Request(
-        url, data=body, headers={"Accept": "application/json",
-                                 "User-Agent": "gopeed-download-skill"}
+        url,
+        data=body,
+        headers={"Accept": "application/json", "User-Agent": "gopeed-download-skill"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode())
 
 
 def main():
-    start = _post("https://github.com/login/device/code",
-                  {"client_id": CLIENT_ID, "scope": SCOPES})
+    start = _post("https://github.com/login/device/code", {"client_id": CLIENT_ID, "scope": SCOPES})
     if "device_code" not in start:
         print(json.dumps(start, ensure_ascii=False))
         return 1
@@ -40,17 +41,19 @@ def main():
     deadline = time.time() + int(start.get("expires_in", 900))
     while time.time() < deadline:
         time.sleep(interval)
-        res = _post("https://github.com/login/oauth/access_token", {
-            "client_id": CLIENT_ID,
-            "device_code": start["device_code"],
-            "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-        })
+        res = _post(
+            "https://github.com/login/oauth/access_token",
+            {
+                "client_id": CLIENT_ID,
+                "device_code": start["device_code"],
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+            },
+        )
         if res.get("access_token"):
             tok = res["access_token"]
             with open(".gh_token", "w", encoding="utf-8") as f:
                 f.write(tok)
-            print("TOKEN_OK " + ("<redacted>" if "--quiet" in sys.argv else tok),
-                  flush=True)
+            print("TOKEN_OK " + ("<redacted>" if "--quiet" in sys.argv else tok), flush=True)
             return 0
         err = res.get("error")
         if err == "authorization_pending":

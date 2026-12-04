@@ -17,6 +17,7 @@
 运行中的进程 → Windows 注册表 → PATH → 常见安装路径 → 浅层扫描。
 只有全部落空才输出下载指引，不会一上来就让用户装东西。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import gopeed_common as gc  # noqa: E402
+import gopeed_common as gc
 
 DOWNLOAD_HINT = """
 找不到本机的 Gopeed 安装。三个选择，按顺序试：
@@ -82,11 +83,15 @@ def _apply_exe_arg(info: dict, exe: str) -> dict:
         return info
 
     home = p.parent
-    info.update({
-        "found": True, "home": str(home), "exe": str(p),
-        "storage": str(home / "storage") if (home / "storage").is_dir() else None,
-        "source": "cli-arg",
-    })
+    info.update(
+        {
+            "found": True,
+            "home": str(home),
+            "exe": str(p),
+            "storage": str(home / "storage") if (home / "storage").is_dir() else None,
+            "source": "cli-arg",
+        }
+    )
     if info["storage"]:
         hive = home / "storage" / "database.hive"
         db = home / "storage" / "gopeed.db"
@@ -127,14 +132,21 @@ def _auto_enable(info: dict, args) -> bool:
             with urllib.request.urlopen(base + "/api/v1/config", timeout=8) as r:
                 cfg = json.loads(r.read().decode("utf-8"))["data"]
             cur = cfg.get("api") or {}
-            merged = {**cur, "enable": True, "mcpEnable": True,
-                      "network": "tcp", "address": f"127.0.0.1:{port}"}
+            merged = {
+                **cur,
+                "enable": True,
+                "mcpEnable": True,
+                "network": "tcp",
+                "address": f"127.0.0.1:{port}",
+            }
             merged.setdefault("token", "")
             cfg["api"] = merged
             req = urllib.request.Request(
                 base + "/api/v1/config",
                 data=json.dumps(cfg, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"}, method="PUT")
+                headers={"Content-Type": "application/json"},
+                method="PUT",
+            )
             with urllib.request.urlopen(req, timeout=15) as r:
                 json.loads(r.read().decode("utf-8"))
         except (urllib.error.URLError, OSError, KeyError, ValueError):
@@ -144,6 +156,7 @@ def _auto_enable(info: dict, args) -> bool:
     if not base:
         try:
             import gopeed_enable_api as ea
+
             if info.get("hive"):
                 ea._patch_hive(Path(info["hive"]), port)
             if info.get("db"):
@@ -166,8 +179,11 @@ def main() -> int:
     ap.add_argument("--no-start", action="store_true", help="只诊断，不拉起进程")
     ap.add_argument("--exe", help="gopeed 可执行文件**或安装目录**")
     ap.add_argument("--wait", type=float, default=25.0, help="等启动的秒数")
-    ap.add_argument("--auto-enable", action="store_true",
-                    help="端点不可用时自动开 API/MCP 并重启（默认只给指引）")
+    ap.add_argument(
+        "--auto-enable",
+        action="store_true",
+        help="端点不可用时自动开 API/MCP 并重启（默认只给指引）",
+    )
     ap.add_argument("--port", type=int, default=9999, help="--auto-enable 时用的端口")
     ap.add_argument("--version", action="version", version=f"gopeed-skill {gc.version()}")
     args = ap.parse_args()
@@ -200,8 +216,11 @@ def main() -> int:
         running = gc.is_running()
         if not ok:
             if args.json:
-                print(json.dumps({"ok": False, "reason": "start-failed",
-                                  "located": info}, ensure_ascii=False))
+                print(
+                    json.dumps(
+                        {"ok": False, "reason": "start-failed", "located": info}, ensure_ascii=False
+                    )
+                )
             else:
                 print("启动失败。手动打开一次 Gopeed，再重跑本脚本。")
             return 4
@@ -213,8 +232,11 @@ def main() -> int:
 
     if not running:
         if args.json:
-            print(json.dumps({"ok": False, "reason": "not-running", "located": info},
-                             ensure_ascii=False))
+            print(
+                json.dumps(
+                    {"ok": False, "reason": "not-running", "located": info}, ensure_ascii=False
+                )
+            )
         else:
             print("\n未运行且要求不启动。手动打开 Gopeed 后重跑。")
         return 4
@@ -226,13 +248,11 @@ def main() -> int:
 
     if disc["url"]:
         si = disc["serverInfo"]
-        say(f"MCP      : {disc['url']}   "
-            f"{si.get('name')} {si.get('version')}")
+        say(f"MCP      : {disc['url']}   {si.get('name')} {si.get('version')}")
         say("\n可用。下一步：")
         say('  python scripts/gopeed_dl.py create "<URL>" --path "D:\\Downloads"')
         if args.json:
-            print(json.dumps({"ok": True, **report(info, running, pid, disc)},
-                             ensure_ascii=False))
+            print(json.dumps({"ok": True, **report(info, running, pid, disc)}, ensure_ascii=False))
         return 0
 
     # ---- 4. 在跑但没端点：区分「没开 API」和「开了但端口不通」
@@ -245,14 +265,16 @@ def main() -> int:
             disc = gc.discover(force=True)
             if disc["url"]:
                 si = disc["serverInfo"]
-                say(f"MCP      : {disc['url']}   "
-                    f"{si.get('name')} {si.get('version')}")
+                say(f"MCP      : {disc['url']}   {si.get('name')} {si.get('version')}")
                 say("\n可用。下一步：")
                 say('  python scripts/gopeed_dl.py create "<URL>" --path "D:\\Downloads"')
                 if args.json:
-                    print(json.dumps({"ok": True, **report(info, gc.is_running(),
-                                                          gc.pid_of(), disc)},
-                                     ensure_ascii=False))
+                    print(
+                        json.dumps(
+                            {"ok": True, **report(info, gc.is_running(), gc.pid_of(), disc)},
+                            ensure_ascii=False,
+                        )
+                    )
                 return 0
         say("自动开启没成功，退回手工指引。")
 
@@ -271,8 +293,12 @@ def main() -> int:
         rc = 4
 
     if args.json:
-        print(json.dumps({"ok": False, "reason": "no-endpoint",
-                          **report(info, running, pid, disc)}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"ok": False, "reason": "no-endpoint", **report(info, running, pid, disc)},
+                ensure_ascii=False,
+            )
+        )
     return rc
 
 

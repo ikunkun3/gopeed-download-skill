@@ -61,6 +61,7 @@ Gopeed 的多连接分片依赖这个。B 的 HEAD 不给 `Content-Length`。
 小文件（config.json 这种几 KB）单流就够，`--conn` 会自动降到 4，避免为
 一个 659 字节的文件开 16 条连接。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -75,17 +76,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import gopeed_common as gc  # noqa: E402
+import gopeed_common as gc
 
-API_FILES = ("https://modelscope.cn/api/v1/models/{repo}/repo/files"
-             "?Revision={rev}&Root={root}")
-URL_TEMPLATE = ("https://modelscope.cn/api/v1/models/{repo}/repo"
-                "?Revision={rev}&FilePath={path}")
+API_FILES = "https://modelscope.cn/api/v1/models/{repo}/repo/files?Revision={rev}&Root={root}"
+URL_TEMPLATE = "https://modelscope.cn/api/v1/models/{repo}/repo?Revision={rev}&FilePath={path}"
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; gopeed-skill/1.0)"}
 
 
 # ---------------------------------------------------------------- 仓库名解析
+
 
 def parse_repo(s: str) -> str:
     """接受 `Qwen/Qwen3-0.6B` 或仓库页 URL，统一成 `owner/name`。"""
@@ -101,15 +101,21 @@ def parse_repo(s: str) -> str:
 
 # ---------------------------------------------------------------- 列文件
 
+
 def _get_json(url: str, timeout: float = 30.0) -> dict:
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
-def list_files(repo: str, rev: str = "master", root: str = "",
-               depth: int = 0, max_depth: int = 6,
-               _visited: set[str] | None = None) -> list[dict]:
+def list_files(
+    repo: str,
+    rev: str = "master",
+    root: str = "",
+    depth: int = 0,
+    max_depth: int = 6,
+    _visited: set[str] | None = None,
+) -> list[dict]:
     """递归列出仓库所有 blob。返回 [{path,size,type}]，path 含子目录前缀。
 
     `_visited` 防环：ModelScope 上有仓库把子目录做成软链指回上级，纯递归
@@ -117,8 +123,7 @@ def list_files(repo: str, rev: str = "master", root: str = "",
     """
     if _visited is None:
         _visited = set()
-    url = API_FILES.format(repo=repo, rev=urllib.parse.quote(rev),
-                           root=urllib.parse.quote(root))
+    url = API_FILES.format(repo=repo, rev=urllib.parse.quote(rev), root=urllib.parse.quote(root))
     try:
         payload = _get_json(url)
     except urllib.error.HTTPError as e:
@@ -135,8 +140,7 @@ def list_files(repo: str, rev: str = "master", root: str = "",
         raise
 
     if payload.get("Code") not in (200, None):
-        raise SystemExit(f"ModelScope API 返回异常: {payload.get('Code')} "
-                         f"{payload.get('Message')}")
+        raise SystemExit(f"ModelScope API 返回异常: {payload.get('Code')} {payload.get('Message')}")
 
     files = ((payload.get("Data") or {}).get("Files")) or []
     out: list[dict] = []
@@ -152,13 +156,14 @@ def list_files(repo: str, rev: str = "master", root: str = "",
             _visited.add(path)
             out += list_files(repo, rev, path, depth + 1, max_depth, _visited)
         elif typ == "blob":
-            out.append({"path": path,
-                        "size": int(f.get("Size") or 0),
-                        "sha256": f.get("Sha256") or ""})
+            out.append(
+                {"path": path, "size": int(f.get("Size") or 0), "sha256": f.get("Sha256") or ""}
+            )
     return out
 
 
 # ---------------------------------------------------------------- 过滤
+
 
 def _parse_size(s: str | None) -> int:
     if not s:
@@ -168,14 +173,25 @@ def _parse_size(s: str | None) -> int:
         raise SystemExit(f"看不懂大小: {s}（例：1M / 500K / 2G）")
     n = float(m.group(1))
     unit = (m.group(2) or "").upper()
-    mult = {"": 1, "B": 1, "K": 1024, "KB": 1024, "KIB": 1024,
-            "M": 1024**2, "MB": 1024**2, "MIB": 1024**2,
-            "G": 1024**3, "GB": 1024**3, "GIB": 1024**3}[unit]
+    mult = {
+        "": 1,
+        "B": 1,
+        "K": 1024,
+        "KB": 1024,
+        "KIB": 1024,
+        "M": 1024**2,
+        "MB": 1024**2,
+        "MIB": 1024**2,
+        "G": 1024**3,
+        "GB": 1024**3,
+        "GIB": 1024**3,
+    }[unit]
     return int(n * mult)
 
 
-def filter_files(files: list[dict], include: str | None, exclude: str | None,
-                 min_size: int, max_size: int) -> list[dict]:
+def filter_files(
+    files: list[dict], include: str | None, exclude: str | None, min_size: int, max_size: int
+) -> list[dict]:
     inc = {x.strip().lstrip(".").lower() for x in include.split(",")} if include else None
     exc = {x.strip().lower() for x in exclude.split(",")} if exclude else set()
 
@@ -197,16 +213,18 @@ def filter_files(files: list[dict], include: str | None, exclude: str | None,
 
 # ---------------------------------------------------------------- 建任务
 
+
 def download_url(repo: str, rev: str, path: str) -> str:
-    return URL_TEMPLATE.format(repo=repo, rev=urllib.parse.quote(rev),
-                               path=urllib.parse.quote(path))
+    return URL_TEMPLATE.format(
+        repo=repo, rev=urllib.parse.quote(rev), path=urllib.parse.quote(path)
+    )
 
 
 def conn_for(size: int, base: int) -> int:
     """小文件不值得开 16 条连接，反而更慢。"""
-    if size < 1 << 20:          # < 1 MiB
+    if size < 1 << 20:  # < 1 MiB
         return min(base, 4)
-    if size < 32 << 20:         # < 32 MiB
+    if size < 32 << 20:  # < 32 MiB
         return min(base, 8)
     return base
 
@@ -262,10 +280,11 @@ def task_name(t: dict) -> str:
 
 # ---------------------------------------------------------------- main
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(
-        prog="gopeed_modelscope",
-        description="用 Gopeed 从魔塔社区下载整个模型仓库")
+        prog="gopeed_modelscope", description="用 Gopeed 从魔塔社区下载整个模型仓库"
+    )
     ap.add_argument("repo", nargs="?", help="owner/name 或仓库页 URL")
     ap.add_argument("--rev", default="master", help="分支/版本，默认 master")
     ap.add_argument("--out", help="本地目录，默认 <Gopeed 下载目录>/<repo 名>")
@@ -304,8 +323,9 @@ def main() -> int:
         print("仓库里没有文件（或全是子模块）")
         return 1
 
-    files = filter_files(files, args.include, args.exclude,
-                         _parse_size(args.min_size), _parse_size(args.max_size))
+    files = filter_files(
+        files, args.include, args.exclude, _parse_size(args.min_size), _parse_size(args.max_size)
+    )
     total = sum(f["size"] for f in files)
     print(f"命中 {len(files)} 个文件，合计 {total / 2**30:.2f} GiB")
 
@@ -363,13 +383,12 @@ def main() -> int:
         tid = gc.task_id(res)
         ids.append(tid)
         print(f"[{i}/{len(plan)}] {tid}  {f['path']}")
-        time.sleep(0.25)   # 别把连接池一次打满
+        time.sleep(0.25)  # 别把连接池一次打满
 
     ok = len(ids)
     print(f"\n已建 {ok}/{len(plan)} 个任务 → {outdir}")
     if failed:
-        print(f"失败 {len(failed)} 个：{', '.join(failed[:5])}"
-              + (" …" if len(failed) > 5 else ""))
+        print(f"失败 {len(failed)} 个：{', '.join(failed[:5])}" + (" …" if len(failed) > 5 else ""))
     print(f"查进度: python {Path(__file__).name} --list-local")
 
     if args.wait and ids:

@@ -30,6 +30,7 @@ hive/db 文件层面的修补，并强制先备份。
 `enable: true` 但 `mcpEnable: false` 是常见坑：REST 通、`/mcp` 404。
 两个都得 true。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,12 +46,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import gopeed_common as gc  # noqa: E402
+import gopeed_common as gc
 
 DEFAULT_PORT = 9999
 
 
 # ---------------------------------------------------------------- REST 层
+
 
 def _rest_base() -> str | None:
     """找一个 REST 能应答的 base。端点可能来自随机端口。"""
@@ -101,9 +103,12 @@ def rest_get_config(base: str) -> dict:
 
 def rest_put_config(base: str, cfg: dict) -> None:
     body = json.dumps(cfg, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(base + "/api/v1/config", data=body,
-                                 headers={"Content-Type": "application/json"},
-                                 method="PUT")
+    req = urllib.request.Request(
+        base + "/api/v1/config",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="PUT",
+    )
     with urllib.request.urlopen(req, timeout=15) as r:
         payload = json.loads(r.read().decode("utf-8"))
     if payload.get("code") != 0:
@@ -111,6 +116,7 @@ def rest_put_config(base: str, cfg: dict) -> None:
 
 
 # ---------------------------------------------------------------- 文件层（兜底）
+
 
 def _patch_hive(hive: Path, port: int) -> str:
     """改 database.hive 里的 startConfig.address。返回说明文字。
@@ -132,12 +138,12 @@ def _patch_hive(hive: Path, port: int) -> str:
     len_off = i + len(needle)
     (vlen,) = struct.unpack_from("<I", buf, len_off)
     val_off = len_off + 4
-    old = bytes(buf[val_off:val_off + vlen]).decode("utf-8", "replace")
+    old = bytes(buf[val_off : val_off + vlen]).decode("utf-8", "replace")
 
     try:
         obj = json.loads(old)
     except json.JSONDecodeError:
-        raise RuntimeError(f"startConfig 不是合法 JSON: {old[:120]}")
+        raise RuntimeError(f"startConfig 不是合法 JSON: {old[:120]}") from None
 
     obj["network"] = "tcp"
     obj["address"] = f"127.0.0.1:{port}"
@@ -150,9 +156,9 @@ def _patch_hive(hive: Path, port: int) -> str:
 
     backup = hive.with_suffix(".hive.bak")
     shutil.copy2(hive, backup)
-    buf[len_off:len_off + 4] = struct.pack("<I", len(nb))
+    buf[len_off : len_off + 4] = struct.pack("<I", len(nb))
     # 长度变了就得重建，不能原地覆盖
-    patched = bytes(buf[:val_off]) + nb + bytes(buf[val_off + vlen:])
+    patched = bytes(buf[:val_off]) + nb + bytes(buf[val_off + vlen :])
     hive.write_bytes(patched)
     return f"hive 已改为 {new}（备份 {backup.name}）"
 
@@ -167,9 +173,12 @@ def _patch_db(db: Path, port: int) -> str:
     改不了就返回提示，交给 REST 层处理。
     """
     raw = db.read_bytes()
-    m = re.search(rb'"api":\{"enable":(true|false),"mcpEnable":(true|false),'
-                  rb'"network":"tcp","address":"127\.0\.0\.1:(\d{1,5})",'
-                  rb'"token":"([^"]*)"\}', raw)
+    m = re.search(
+        rb'"api":\{"enable":(true|false),"mcpEnable":(true|false),'
+        rb'"network":"tcp","address":"127\.0\.0\.1:(\d{1,5})",'
+        rb'"token":"([^"]*)"\}',
+        raw,
+    )
     if not m:
         return "gopeed.db 里没找到可解析的 api 段，跳过（REST 层已处理）"
 
@@ -179,8 +188,10 @@ def _patch_db(db: Path, port: int) -> str:
     if old_addr == new_addr:
         return f"gopeed.db 已是 {new_addr}，跳过"
     if len(new_addr) != len(old_addr):
-        return (f"gopeed.db 端口位数不同（{old_addr} → {new_addr}），"
-                "bbolt 页长会被破坏，跳过；靠 REST 层写入即可")
+        return (
+            f"gopeed.db 端口位数不同（{old_addr} → {new_addr}），"
+            "bbolt 页长会被破坏，跳过；靠 REST 层写入即可"
+        )
 
     backup = db.with_suffix(".db.bak")
     if not backup.exists():
@@ -191,14 +202,14 @@ def _patch_db(db: Path, port: int) -> str:
 
 # ---------------------------------------------------------------- 主流程
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="gopeed_enable_api")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--restart", action="store_true", help="改完重启 Gopeed 进程")
     ap.add_argument("--show", action="store_true", help="只显示当前配置")
     ap.add_argument("--off", action="store_true", help="关闭 API/MCP")
-    ap.add_argument("--force-port", action="store_true",
-                    help="REST 不可达时也强行改文件端口")
+    ap.add_argument("--force-port", action="store_true", help="REST 不可达时也强行改文件端口")
     args = ap.parse_args()
 
     info = gc.locate()
@@ -221,7 +232,7 @@ def main() -> int:
                 if not p:
                     continue
                 try:
-                    raw = Path(p).read_bytes()[:8 << 20]
+                    raw = Path(p).read_bytes()[: 8 << 20]
                 except OSError as e:
                     print(f"· {key}: 读取失败 {e}")
                     continue

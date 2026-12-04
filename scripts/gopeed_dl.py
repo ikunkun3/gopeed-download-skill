@@ -27,6 +27,7 @@
 `_inner()` 拆一层，否则 `f"{st:8}"` 会
 `TypeError: unsupported format string passed to dict.__format__`。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import gopeed_common as gc  # noqa: E402
+import gopeed_common as gc
 
 
 def _endpoint() -> str:
@@ -61,13 +62,22 @@ _fmt_progress = gc.fmt_progress
 
 # ---------------------------------------------------------------- 子命令
 
+
 def cmd_check(_a) -> int:
     url = _endpoint()
     # 注意：gc.rpc 返回的是**完整 JSON-RPC 信封**，result 在里面一层
-    init = (gc.rpc(url, "initialize", {
-        "protocolVersion": "2025-06-18", "capabilities": {},
-        "clientInfo": {"name": "gopeed-dl", "version": "1.0"},
-    }) or {}).get("result", {})
+    init = (
+        gc.rpc(
+            url,
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "gopeed-dl", "version": "1.0"},
+            },
+        )
+        or {}
+    ).get("result", {})
     info = init.get("serverInfo", {})
     tools = (gc.rpc(url, "tools/list") or {}).get("result", {}).get("tools", [])
     print(f"OK  {info.get('name')} {info.get('version')}  tools={len(tools)}")
@@ -145,8 +155,7 @@ def cmd_resume(a) -> int:
 
 
 def cmd_delete(a) -> int:
-    print(json.dumps(call("delete_task", {"id": a.id, "force": a.force}),
-                     ensure_ascii=False)[:500])
+    print(json.dumps(call("delete_task", {"id": a.id, "force": a.force}), ensure_ascii=False)[:500])
     return 0
 
 

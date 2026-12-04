@@ -4,6 +4,41 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] - 2025-12-04
+
+「能证明自己没坏」—— 补离线测试、CI 和三平台矩阵。上一版修了一堆静默失败，
+但没有任何东西能防止它们回来。
+
+### 新增
+
+- **41 个离线单元测试**（`tests/test_common.py`）。不连网、不需要装 Gopeed，
+  0.36 秒跑完。覆盖 `_parse_body`（JSON / SSE / 多事件 / `[DONE]` / 注释行 /
+  ctype 说谎 / 垃圾输入）、`task_id`、`is_error_result`、`inner`、
+  `fmt_progress`、`task_name`、`configured_ports`（含「只读文件头」的回归
+  断言）、`_normalize`、`_looks_like_home`、`port_open`、`version`。
+- **`tests/run.py`**：带摘要的测试入口。支持裸类名（`python tests/run.py
+  TestParseBody`），不用写 `test_common.TestParseBody`。
+- **GitHub Actions CI**（`.github/workflows/ci.yml`）：Ubuntu / Windows / macOS
+  × Python 3.10 / 3.11 / 3.12 / 3.13 共 12 个组合跑测试，外加 ruff lint +
+  format 检查，以及**版本号一致性检查**（`pyproject.toml` 与
+  `gopeed_common.version()` 不一致就红）。
+- **`pyproject.toml`**：项目元数据、ruff 配置、pytest 配置。刻意保持
+  `dependencies = []` —— skill 不该要求用户装包。
+- 全仓过一次 `ruff format`，12 个文件统一风格；`ruff check` 零告警。
+
+### 修复
+
+- **`configured_ports` 的 8 MiB 扫描窗口没有测试**：补了
+  `test_large_file_only_head_read` —— 在文件尾部 9 MiB 之后塞一个端口，
+  断言它读不到。这条测试一旦红，说明有人把「只读头部」改回了整份读。
+- `tests/run.py` 裸类名会 `ModuleNotFoundError`，已加 `_resolve()`。
+- `gopeed_enable_api.py` 的 `raise RuntimeError` 补 `from None`，避免
+  JSON 解析栈把真正的错因淹掉。
+
+### 变更
+
+- `version()` 从 `1.1.0` → `1.2.0`。
+
 ## [1.1.0] - 2025-12-04
 
 「自动找问题」第一轮：通读全部脚本，修掉会**静默出错**或**白烧用户时间**的缺陷。
@@ -99,5 +134,6 @@ python scripts\gopeed_modelscope.py Qwen/Qwen3-0.6B --dry-run → 6 文件，con
   数、跳过已存在、`--dry-run` 预估）。
 - 退出码约定：`0` 可用 / `2` 在跑但 MCP 没开 / `3` **没装** / `4` 探不到端点。
 
+[1.2.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ikunkun3/gopeed-download-skill/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ikunkun3/gopeed-download-skill/releases/tag/v1.0.0

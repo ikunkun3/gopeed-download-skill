@@ -30,6 +30,7 @@
 | cursor          | <cwd>/.cursor/mcp.json 或 ~/.cursor/mcp.json      | JSON `mcpServers` |
 | vscode          | <cwd>/.vscode/mcp.json                            | JSON `servers` |
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,7 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import gopeed_common as gc  # noqa: E402
+import gopeed_common as gc
 
 IS_WIN = platform.system() == "Windows"
 HOME = Path.home()
@@ -51,6 +52,7 @@ ENTRY_NAME = "gopeed"
 
 
 # ---------------------------------------------------------------- 端点
+
 
 def resolve_endpoint() -> str:
     d = gc.discover(force=True)
@@ -69,6 +71,7 @@ def http_entry(url: str) -> dict:
 
 # ---------------------------------------------------------------- 各客户端路径
 
+
 def dsh_patch_file() -> Path:
     prof = HOME / ".dsh" / "profiles" / "desktop"
     return prof / "cordis.patch.yml"
@@ -86,7 +89,11 @@ def claude_code_file() -> Path:
 
 def claude_desktop_file() -> Path:
     if IS_WIN:
-        return Path(os.environ.get("APPDATA", HOME / "AppData/Roaming")) / "Claude" / "claude_desktop_config.json"
+        return (
+            Path(os.environ.get("APPDATA", HOME / "AppData/Roaming"))
+            / "Claude"
+            / "claude_desktop_config.json"
+        )
     if platform.system() == "Darwin":
         return HOME / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
     return HOME / ".config" / "Claude" / "claude_desktop_config.json"
@@ -142,7 +149,7 @@ def _insert_list_end(lines: list[str]) -> int | None:
         ln = lines[j]
         if ln.strip() == "":
             continue
-        if re.match(r"^[^\s#]", ln):     # 顶格非注释 → 下一块开始
+        if re.match(r"^[^\s#]", ln):  # 顶格非注释 → 下一块开始
             break
         last = j
     return last
@@ -170,6 +177,7 @@ def dsh_apply(url: str, remove: bool, dry: bool) -> str:
         def _repl(m: re.Match) -> str:
             body = m.group(0)
             return re.sub(r"(?m)^([ \t]*url:[ \t]*).*$", r"\g<1>" + url, body)
+
         new = DSH_BLOCK_RE.sub(_repl, text, count=1)
         action = "已更新 url"
     else:
@@ -185,10 +193,11 @@ def dsh_apply(url: str, remove: bool, dry: bool) -> str:
         lines = text.splitlines()
         end = _insert_list_end(lines)
         if end is None:
-            return ("dsh：找不到顶层 `- insert:` 列表，跳过。"
-                    "手工把下面这段加进 cordis.patch.yml 的 insert 列表：\n"
-                    + "\n".join(block))
-        lines[end + 1:end + 1] = block
+            return (
+                "dsh：找不到顶层 `- insert:` 列表，跳过。"
+                "手工把下面这段加进 cordis.patch.yml 的 insert 列表：\n" + "\n".join(block)
+            )
+        lines[end + 1 : end + 1] = block
         new = "\n".join(lines) + "\n"
         action = f"已插入 insert 列表第 {end + 2} 行"
 
@@ -200,8 +209,8 @@ def dsh_apply(url: str, remove: bool, dry: bool) -> str:
 
 # ---------------------------------------------------------------- JSON 类客户端
 
-def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool,
-               label: str) -> str:
+
+def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool, label: str) -> str:
     exists = path.is_file()
     data: dict = {}
     if exists:
@@ -231,12 +240,12 @@ def json_apply(path: Path, url: str, key: str, remove: bool, dry: bool,
         path.parent.mkdir(parents=True, exist_ok=True)
         if exists:
             shutil.copy2(path, path.with_suffix(path.suffix + ".bak-gopeed"))
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8")
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return f"{label}：{action} → {path}" + ("（dry-run）" if dry else "")
 
 
 # ---------------------------------------------------------------- 探测
+
 
 def detect() -> dict:
     out = {}
@@ -259,10 +268,14 @@ def detect() -> dict:
 
 # ---------------------------------------------------------------- main
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="gopeed_mcp_register")
-    ap.add_argument("--target", default="detect",
-                    help="dsh | claude-code | claude-desktop | cursor | vscode | all | detect")
+    ap.add_argument(
+        "--target",
+        default="detect",
+        help="dsh | claude-code | claude-desktop | cursor | vscode | all | detect",
+    )
     ap.add_argument("--url", help="手动指定端点，默认自动探测")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--remove", action="store_true")
@@ -277,25 +290,37 @@ def main() -> int:
     url = args.url or resolve_endpoint()
     print(f"端点: {url}\n")
 
-    targets = ["dsh", "claude-code", "claude-desktop", "cursor", "vscode"] \
-        if args.target == "all" else [args.target]
+    targets = (
+        ["dsh", "claude-code", "claude-desktop", "cursor", "vscode"]
+        if args.target == "all"
+        else [args.target]
+    )
 
     rc = 0
     for t in targets:
         if t == "dsh":
             print(dsh_apply(url, args.remove, args.dry_run))
         elif t == "claude-code":
-            print(json_apply(claude_code_file(), url, "mcpServers",
-                             args.remove, args.dry_run, "claude-code"))
+            print(
+                json_apply(
+                    claude_code_file(), url, "mcpServers", args.remove, args.dry_run, "claude-code"
+                )
+            )
         elif t == "claude-desktop":
-            print(json_apply(claude_desktop_file(), url, "mcpServers",
-                             args.remove, args.dry_run, "claude-desktop"))
+            print(
+                json_apply(
+                    claude_desktop_file(),
+                    url,
+                    "mcpServers",
+                    args.remove,
+                    args.dry_run,
+                    "claude-desktop",
+                )
+            )
         elif t == "cursor":
-            print(json_apply(cursor_file(), url, "mcpServers",
-                             args.remove, args.dry_run, "cursor"))
+            print(json_apply(cursor_file(), url, "mcpServers", args.remove, args.dry_run, "cursor"))
         elif t == "vscode":
-            print(json_apply(vscode_file(), url, "servers",
-                             args.remove, args.dry_run, "vscode"))
+            print(json_apply(vscode_file(), url, "servers", args.remove, args.dry_run, "vscode"))
         else:
             print(f"未知 target: {t}")
             rc = 2
