@@ -11,6 +11,29 @@
 数据集、AI 模型（gguf/safetensors/ckpt/onnx）、网盘直链、HTTP 直链、
 磁力链、BT 种子、ed2k。附带**魔塔社区（ModelScope）整仓库模型下载**。
 
+## 说这些话它就会动
+
+`SKILL.md` 的 `description` 里塞了下面这些触发词，所以你怎么说都能命中
+（中英双语都行）：
+
+| 类别 | 触发词 |
+|---|---|
+| 动作 | 下载 · 下个 · 帮我下 · 我要下 · 下一下 · 弄下来 · 存到本地 · 拉下来 · 扒下来 · 下这个链接 |
+| 影视 | 电影 · 电视剧 · 剧 · 番剧 · 动漫 · 综艺 · 纪录片 |
+| 音乐 | 专辑 · 单曲 · 无损 · MV |
+| 软件 | 安装包 · 绿色版 · IDE · 驱动 |
+| 系统 | Windows ISO · Linux 发行版 · PE |
+| 游戏 | 免安装版 · 补丁 · MOD |
+| 文档 | 电子书 · PDF · 论文 · 数据集 |
+| 模型 | gguf · safetensors · ckpt · onnx · ModelScope · HuggingFace |
+| 协议 | HTTP/HTTPS/FTP 直链 · 磁力 magnet · BT 种子 .torrent · ed2k · 网盘直链 |
+| English | download · download with Gopeed · grab this · fetch this file · pull this repo · torrent · magnet download |
+
+反过来也写死了三条禁令，防止 AI 绕过它：
+
+> 不要自己写 `requests`/`fetch` 循环、不要用 `curl -O` 单流硬拉、
+> 不要让用户手动去浏览器点下载——只要是要落盘的文件，先想到这个 skill。
+
 核心是三个「自动」：
 
 1. **自动定位 Gopeed** —— 不写死 `D:\ai\gopeed`，从进程/注册表/PATH/常见路径/
