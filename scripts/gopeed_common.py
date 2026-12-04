@@ -27,7 +27,6 @@ import re
 import shutil
 import socket
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -38,11 +37,53 @@ IS_MAC = platform.system() == "Darwin"
 
 # 探到的端口会被写进这里，同一次会话里后续调用不必重复扫描
 _ENDPOINT_CACHE: str | None = None
+# initialize 响应里的 Mcp-Session-Id，后续 tools/call 必须回带
+_SESSION_ID: str | None = None
+# locate() 结果缓存：discover() 会反复调它，而浅层扫描是全盘 IO
+_LOCATE_CACHE: dict | None = None
 
 HEADERS = {
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
 }
+
+
+def _ensure_utf8_stdout() -> None:
+    """Windows 默认 GBK 控制台打中文会 UnicodeEncodeError，统一转 UTF-8。"""
+    import sys
+    for stream in ("stdout", "stderr"):
+        s = getattr(sys, stream, None)
+        enc = (getattr(s, "encoding", "") or "").lower()
+        if s is not None and enc not in ("utf-8", "utf8"):
+            try:
+                s.reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, ValueError):
+                pass
+
+
+_ensure_utf8_stdout()
+
+
+def _ps(script: str, timeout: float = 25.0) -> str:
+    """跑一段 PowerShell，返回 stdout。
+
+    `powershell` 是 Windows PowerShell 5.1，`pwsh` 是 PowerShell 7+。
+    机器上只装了 7 的时候 `powershell` 不存在，反之亦然，所以两个都试。
+    非 Windows 直接返回空串。
+    """
+    if not IS_WIN:
+        return ""
+    for exe in ("powershell", "pwsh"):
+        if not shutil.which(exe):
+            continue
+        try:
+            r = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-Command", script],
+                               capture_output=True, text=True, errors="replace",
+                               timeout=timeout, check=False)
+            return r.stdout or ""
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return ""
 
 
 # ---------------------------------------------------------------- 定位安装
@@ -56,8 +97,7 @@ def _candidate_dirs() -> list[Path]:
     for env in ("GOPEED_HOME", "GOPEED_DIR", "GOPEED_PATH"):
         v = os.environ.get(env)
         if v:
-            p = Path(v)
-            out.append(p if p.suffix.lower() == ".exe" else p)
+            out.append(Path(v))
 
     if IS_WIN:
         local = Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local"))
@@ -138,22 +178,21 @@ def _from_process() -> Path | None:
     """正在运行的 gopeed 进程 → 它的 exe 路径。这是最权威的来源。"""
     try:
         if IS_WIN:
-            ps = (
+            out = _ps(
                 "Get-Process gopeed -ErrorAction SilentlyContinue | "
-                "Select-Object -First 1 -ExpandProperty Path"
-            )
-            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                               capture_output=True, text=True, timeout=15)
-            line = (r.stdout or "").strip().splitlines()
+                "Select-Object -First 1 -ExpandProperty Path",
+                timeout=15)
+            line = out.strip().splitlines()
             if line and line[0].strip():
                 return Path(line[0].strip())
         else:
-            r = subprocess.run(["pgrep", "-f", "gopeed"], capture_output=True, text=True)
+            r = subprocess.run(["pgrep", "-f", "gopeed"], capture_output=True,
+                               text=True, timeout=15, check=False)
             for pid in (r.stdout or "").split():
                 link = Path(f"/proc/{pid}/exe")
                 if link.exists():
                     return Path(os.readlink(link))
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         pass
     return None
 
@@ -178,9 +217,8 @@ def _from_registry() -> Path | None:
         "  } } }"
     )
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", script],
-                           capture_output=True, text=True, timeout=25)
-        for line in (r.stdout or "").splitlines():
+        out = _ps(script, timeout=25)
+        for line in out.splitlines():
             s = line.strip().strip('"')
             if not s:
                 continue
@@ -189,7 +227,7 @@ def _from_registry() -> Path | None:
             got = _normalize(Path(s))
             if got:
                 return got
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         pass
     return None
 
@@ -206,16 +244,20 @@ def _shallow_scan(max_depth: int = 3) -> Path | None:
     """最后手段：在常见盘根上做浅层扫描。刻意限制深度，避免全盘 IO 风暴。"""
     roots: list[Path] = []
     if IS_WIN:
-        for letter in "CDEFGH":
+        # 用 Gopeed 实际可能落在的盘，而不是无脑扫 C-F。
+        # C: 全盘扫 3 层在机械盘上要几十秒，且 gopeed 几乎不会装在那里。
+        for letter in "DEFGH":
             d = Path(f"{letter}:\\")
             if d.exists():
                 roots.append(d)
+        roots.append(Path.home())
     else:
         roots += [Path.home(), Path("/opt"), Path("/usr/local")]
 
     names = {n.lower() for n in _exe_names()}
     skip = {"windows", "winsxs", "system32", "node_modules", ".git", "$recycle.bin",
-            "programdata", "appdata", "temp", "cache"}
+            "programdata", "appdata", "temp", "cache", ".cache", "__pycache__",
+            "site-packages", ".venv", "venv"}
 
     def walk(p: Path, depth: int):
         if depth > max_depth:
@@ -228,7 +270,7 @@ def _shallow_scan(max_depth: int = 3) -> Path | None:
                     continue
                 if child.name.lower() in names:
                     return child
-                if (child / "gopeed.exe").is_file():
+                if any((child / n).is_file() for n in _exe_names()):
                     return child
                 got = walk(child, depth + 1)
                 if got:
@@ -244,7 +286,19 @@ def _shallow_scan(max_depth: int = 3) -> Path | None:
     return None
 
 
-def locate() -> dict:
+def _from_env() -> Path | None:
+    """用户显式指定优先于任何自动探测。"""
+    for env in ("GOPEED_HOME", "GOPEED_DIR", "GOPEED_PATH"):
+        v = os.environ.get(env)
+        if not v:
+            continue
+        got = _normalize(Path(v))
+        if got:
+            return got
+    return None
+
+
+def locate(force: bool = False) -> dict:
     """返回 Gopeed 的安装信息。找不到时 found=False，其余字段为空。
 
     {
@@ -252,11 +306,19 @@ def locate() -> dict:
       "storage": str|None, "hive": str|None, "db": str|None,
       "source": "env|process|registry|known-path|PATH|scan|none"
     }
+
+    结果会缓存 —— `discover()` 每次都要调它，而最后一级浅层扫描是磁盘 IO，
+    不缓存的话一次 bootstrap 会扫好几遍盘。`force=True` 绕过缓存。
     """
+    global _LOCATE_CACHE
+    if _LOCATE_CACHE is not None and not force:
+        return dict(_LOCATE_CACHE)
+
     result = {"found": False, "home": None, "exe": None, "storage": None,
               "hive": None, "db": None, "source": "none"}
 
     probes = [
+        ("env", _from_env),
         ("process", _from_process),
         ("registry", _from_registry),
         ("PATH", _from_path_env),
@@ -266,7 +328,7 @@ def locate() -> dict:
     for name, fn in probes:
         try:
             p = fn()
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             p = None
         if p:
             home = _normalize(p) or p
@@ -312,6 +374,7 @@ def locate() -> dict:
         db = storage / "gopeed.db"
         result["hive"] = str(hive) if hive.is_file() else None
         result["db"] = str(db) if db.is_file() else None
+    _LOCATE_CACHE = dict(result)
     return result
 
 
@@ -322,7 +385,7 @@ def pid_of() -> int | None:
         if IS_WIN:
             r = subprocess.run(
                 ["tasklist", "/FI", "IMAGENAME eq gopeed.exe", "/NH", "/FO", "CSV"],
-                capture_output=True, text=True, errors="replace", timeout=15)
+                capture_output=True, text=True, errors="replace", timeout=15, check=False)
             for line in (r.stdout or "").splitlines():
                 parts = [x.strip('"') for x in line.split(",")]
                 if len(parts) >= 2 and parts[0].lower() == "gopeed.exe":
@@ -331,11 +394,12 @@ def pid_of() -> int | None:
                     except ValueError:
                         continue
         else:
-            r = subprocess.run(["pgrep", "-x", "gopeed"], capture_output=True, text=True)
+            r = subprocess.run(["pgrep", "-x", "gopeed"], capture_output=True,
+                               text=True, timeout=15, check=False)
             pids = (r.stdout or "").split()
             if pids:
                 return int(pids[0])
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError):
         pass
     return None
 
@@ -354,13 +418,14 @@ def start(exe: str | None = None, wait: float = 25.0) -> bool:
         return False
     try:
         if IS_WIN:
-            subprocess.Popen([exe], creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+            subprocess.Popen([exe], creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+                             close_fds=True)
         elif IS_MAC:
             subprocess.Popen(["open", "-a", "Gopeed"])
         else:
             subprocess.Popen([exe], start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
     t0 = time.time()
     while time.time() - t0 < wait:
@@ -378,10 +443,10 @@ def stop() -> bool:
     try:
         if IS_WIN:
             subprocess.run(["taskkill", "/PID", str(pid), "/F"],
-                           capture_output=True, timeout=20)
+                           capture_output=True, timeout=20, check=False)
         else:
             os.kill(pid, 15)
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
     t0 = time.time()
     while time.time() - t0 < 15:
@@ -432,15 +497,21 @@ def listening_ports(pid: int | None = None) -> list[int]:
 
 # ---------------------------------------------------------------- 读配置里的候选端口
 
-def _configured_ports(info: dict) -> list[int]:
-    """从 hive / gopeed.db 里抠出 address 的端口；`:0` 视为未知，丢弃。"""
+def configured_ports(info: dict) -> list[int]:
+    """从 hive / gopeed.db 里抠出 address 的端口；`:0` 视为未知，丢弃。
+
+    只读文件头部 —— 下载任务多了以后 `gopeed.db` 会涨到几十上百 MB，
+    整份 `read_bytes()` 再跑正则会让每次 discover 都卡住好几秒。
+    """
+    MAX_SCAN = 8 << 20   # 8 MiB，配置区永远在前部
     ports: list[int] = []
     for key in ("hive", "db"):
         p = info.get(key)
         if not p:
             continue
         try:
-            raw = Path(p).read_bytes()
+            with open(p, "rb") as fh:
+                raw = fh.read(MAX_SCAN)
         except OSError:
             continue
         for m in re.finditer(rb"127\.0\.0\.1:(\d{1,5})", raw):
@@ -463,24 +534,83 @@ def _configured_ports(info: dict) -> list[int]:
 
 # ---------------------------------------------------------------- RPC
 
+PROTOCOL_VERSION = "2025-06-18"
+
+
+def _parse_body(raw: bytes, ctype: str) -> dict:
+    """解析响应体。streamable-http 可能回 JSON，也可能回 SSE。
+
+    SSE 形状（实测，MCP streamable-http）：
+
+        event: message
+        data: {"jsonrpc":"2.0","id":1,"result":{...}}
+
+    直接 `json.loads(整个body)` 会 `JSONDecodeError` —— 这是「端点明明
+    能 ping 通、但所有工具调用都报解析错误」的根因。所以按 `data:` 行
+    逐条找，取第一条能解析出 JSON 对象的。
+    """
+    text = raw.decode("utf-8", "replace").strip()
+    if not text:
+        return {}
+    if "json" in ctype.lower() and not text.startswith(("event:", "data:", ":")):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+    # SSE / 混合：按行抠 data
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            obj = json.loads(payload)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and ("result" in obj or "error" in obj):
+            return obj
+    # 最后再试一次整段
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"响应既不是 JSON 也不是可解析的 SSE：{text[:200]}") from None
+
+
 def rpc(url: str, method: str, params: dict | None = None, rid: int = 1,
-        timeout: float = 15.0) -> dict:
+        timeout: float = 15.0, session: str | None = None) -> dict:
+    """发一条 JSON-RPC。自动处理 SSE 响应与 Mcp-Session-Id。
+
+    streamable-http 的握手规则：`initialize` 的**响应头**会带
+    `Mcp-Session-Id`，之后每个请求都要在请求头回带它，否则严格的
+    服务端直接 400。这里在 initialize 成功后把 session 存进模块级
+    `_SESSION_ID`，后续调用自动带上。
+    """
+    global _SESSION_ID
     body = json.dumps({"jsonrpc": "2.0", "id": rid, "method": method,
                        "params": params or {}}).encode()
-    req = urllib.request.Request(url, data=body, headers=HEADERS, method="POST")
+    headers = dict(HEADERS)
+    sid = session if session is not None else _SESSION_ID
+    if sid:
+        headers["Mcp-Session-Id"] = sid
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+        got = r.headers.get("Mcp-Session-Id")
+        if got:
+            _SESSION_ID = got
+        return _parse_body(r.read(), r.headers.get("Content-Type", ""))
 
 
 def probe(url: str, timeout: float = 2.0) -> dict | None:
     """能完成 initialize 握手就算命中。返回 serverInfo，否则 None。"""
     try:
         res = rpc(url, "initialize", {
-            "protocolVersion": "2025-06-18",
+            "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "gopeed-skill", "version": "1.0"},
-        }, timeout=timeout)
-    except Exception:
+            "clientInfo": {"name": "gopeed-skill", "version": "1.1"},
+        }, timeout=timeout, session="")
+    except (urllib.error.URLError, OSError, RuntimeError, ValueError):
         return None
     if "result" not in res:
         return None
@@ -504,7 +634,7 @@ def discover(timeout: float = 2.0, force: bool = False) -> dict:
 
     info = locate()
     cands: list[int] = []
-    cands += _configured_ports(info)
+    cands += configured_ports(info)
     cands += listening_ports()
     cands += [9999]
 
@@ -538,9 +668,27 @@ def endpoint(force: bool = False) -> str:
     )
 
 
-def call_tool(name: str, arguments: dict | None = None, url: str | None = None) -> dict | list:
+def call_tool(name: str, arguments: dict | None = None, url: str | None = None,
+              retries: int = 1) -> dict | list:
+    """调用一个 MCP 工具。
+
+    `retries` 默认 1：端点缓存可能因为 Gopeed 重启而失效，第一次失败
+    就强制重新发现端点再试一次，而不是直接把「连不上」甩给用户。
+    """
     url = url or endpoint()
-    res = rpc(url, "tools/call", {"name": name, "arguments": arguments or {}})
+    last: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            res = rpc(url, "tools/call", {"name": name, "arguments": arguments or {}})
+            break
+        except (urllib.error.URLError, OSError, RuntimeError) as e:
+            last = e
+            if attempt >= retries:
+                raise SystemExit(f"MCP 调用 {name} 失败: {e}") from e
+            url = endpoint(force=True)   # 端口可能变了，重新发现
+    else:  # pragma: no cover - for 循环必然 break 或 raise
+        raise SystemExit(f"MCP 调用 {name} 失败: {last}")
+
     if "error" in res:
         raise SystemExit(f"MCP 错误: {res['error']}")
     for part in res.get("result", {}).get("content", []):
@@ -593,13 +741,50 @@ def task_name(t: dict) -> str:
     return ""
 
 
+def task_id(t: dict) -> str:
+    """任务 id 的取值也做过兼容。
+
+    `list_tasks` 顶层是 `id`；`create_task` 成功返回 `{"id": ...}`，
+    失败返回 `{"_text": "..."}`（没有 id）。这里统一成一个字符串，
+    拿不到就返回空串，让调用方自己判断，而不是拼出 `"None"`。
+    """
+    for key in ("id", "taskId"):
+        v = t.get(key)
+        if v:
+            return str(v)
+    d = inner(t)
+    for key in ("id", "taskId"):
+        v = d.get(key)
+        if v:
+            return str(v)
+    return ""
+
+
+def is_error_result(data) -> bool:
+    """`create_task` 被 schema 拒掉时返回 `{"_text": "validating ..."}`。
+
+    不判断这个的话，脚本会把失败当成功打印出 `?  xxx`，用户以为任务
+    建好了，其实一个都没下。所有建任务的地方都要先过这一关。
+    """
+    if not isinstance(data, dict):
+        return True
+    if data.get("_text") and not task_id(data):
+        return True
+    return not task_id(data)
+
+
 def port_open(port: int, host: str = "127.0.0.1", timeout: float = 1.0) -> bool:
     with socket.socket() as s:
         s.settimeout(timeout)
         return s.connect_ex((host, port)) == 0
 
 
+def version() -> str:
+    """skill 版本号。改版本只改这一处。"""
+    return "1.1.0"
+
+
 if __name__ == "__main__":
-    print(json.dumps({"locate": locate(), "pid": pid_of(),
+    print(json.dumps({"version": version(), "locate": locate(), "pid": pid_of(),
                       "listening": listening_ports(),
                       "discover": discover()}, ensure_ascii=False, indent=2))

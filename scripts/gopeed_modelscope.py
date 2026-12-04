@@ -108,19 +108,30 @@ def _get_json(url: str, timeout: float = 30.0) -> dict:
 
 
 def list_files(repo: str, rev: str = "master", root: str = "",
-               depth: int = 0, max_depth: int = 6) -> list[dict]:
-    """递归列出仓库所有 blob。返回 [{path,size,type}]，path 含子目录前缀。"""
+               depth: int = 0, max_depth: int = 6,
+               _visited: set[str] | None = None) -> list[dict]:
+    """递归列出仓库所有 blob。返回 [{path,size,type}]，path 含子目录前缀。
+
+    `_visited` 防环：ModelScope 上有仓库把子目录做成软链指回上级，纯递归
+    会无限打转直到 `max_depth`，白烧几十次 API 调用。
+    """
+    if _visited is None:
+        _visited = set()
     url = API_FILES.format(repo=repo, rev=urllib.parse.quote(rev),
                            root=urllib.parse.quote(root))
     try:
         payload = _get_json(url)
     except urllib.error.HTTPError as e:
+        if e.code == 404 and depth == 0 and rev == "master":
+            # 很多新仓库默认分支叫 main 而不是 master，自动换一次再试
+            print("[info] master 不存在，改用 main 重试")
+            return list_files(repo, "main", root, depth, max_depth, _visited)
         if e.code == 404:
             raise SystemExit(
                 f"仓库或分支不存在: {repo}@{rev}\n"
                 f"  试过的 URL: {url}\n"
-                "  检查：① owner/name 拼写 ② 默认分支是否叫 master（有些是 main）"
-            )
+                "  检查：① owner/name 拼写 ② 分支名（master / main / v1.0）"
+            ) from None
         raise
 
     if payload.get("Code") not in (200, None):
@@ -136,7 +147,10 @@ def list_files(repo: str, rev: str = "master", root: str = "",
             if depth >= max_depth:
                 print(f"[warn] 目录层级超过 {max_depth}，跳过 {path}")
                 continue
-            out += list_files(repo, rev, path, depth + 1, max_depth)
+            if path in _visited:
+                continue
+            _visited.add(path)
+            out += list_files(repo, rev, path, depth + 1, max_depth, _visited)
         elif typ == "blob":
             out.append({"path": path,
                         "size": int(f.get("Size") or 0),
@@ -327,7 +341,7 @@ def main() -> int:
 
     print()
     ids: list[str] = []
-    ok = 0
+    failed: list[str] = []
     for i, f in enumerate(plan, 1):
         dest = outdir / f["path"]
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -335,15 +349,27 @@ def main() -> int:
         c = conn_for(f["size"], args.conn)
         try:
             res = create_one(u, dest.parent, dest.name, c)
-            tid = (res or {}).get("id") or (res or {}).get("taskId") or "?"
-            ids.append(str(tid))
-            print(f"[{i}/{len(plan)}] {tid}  {f['path']}")
-            ok += 1
         except SystemExit as e:
+            failed.append(f["path"])
             print(f"[{i}/{len(plan)}] 失败 {f['path']}: {e}")
+            continue
+        # schema 拒绝时返回的是 {"_text": "validating ..."}，没有 id。
+        # 不判这个就会把失败当成功，打出 "?  xxx"，用户以为建好了。
+        if gc.is_error_result(res):
+            failed.append(f["path"])
+            msg = str((res or {}).get("_text") or res)[:160]
+            print(f"[{i}/{len(plan)}] 拒绝 {f['path']}: {msg}")
+            continue
+        tid = gc.task_id(res)
+        ids.append(tid)
+        print(f"[{i}/{len(plan)}] {tid}  {f['path']}")
         time.sleep(0.25)   # 别把连接池一次打满
 
+    ok = len(ids)
     print(f"\n已建 {ok}/{len(plan)} 个任务 → {outdir}")
+    if failed:
+        print(f"失败 {len(failed)} 个：{', '.join(failed[:5])}"
+              + (" …" if len(failed) > 5 else ""))
     print(f"查进度: python {Path(__file__).name} --list-local")
 
     if args.wait and ids:

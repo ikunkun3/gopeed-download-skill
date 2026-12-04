@@ -59,7 +59,7 @@ def _rest_base() -> str | None:
         return f"http://127.0.0.1:{d['port']}"
     # MCP 没开时 discover 会失败，但 REST 可能开着 —— 再按监听端口试 /api/v1/info
     info = gc.locate()
-    cands = gc._configured_ports(info) + gc.listening_ports() + [DEFAULT_PORT]
+    cands = gc.configured_ports(info) + gc.listening_ports() + [DEFAULT_PORT]
     seen = set()
     for port in cands:
         if port in seen:
@@ -70,9 +70,25 @@ def _rest_base() -> str | None:
             with urllib.request.urlopen(base + "/api/v1/info", timeout=2) as r:
                 if r.status == 200:
                     return base
-        except Exception:
+        except (urllib.error.URLError, OSError):
             continue
     return None
+
+
+def port_taken(port: int, exclude_self: bool = True) -> bool:
+    """目标端口是否已被**别的**进程占用。
+
+    把 `address` 改成别人在用的端口，Gopeed 重启后监听会直接失败，
+    整个 API 就彻底不见了 —— 比不改还糟。所以写配置前先探一下。
+    """
+    if not gc.port_open(port):
+        return False
+    if exclude_self:
+        # 已经是我们自己的端口（Gopeed 正监听）就不算冲突
+        d = gc.discover()
+        if d["port"] == port:
+            return False
+    return True
 
 
 def rest_get_config(base: str) -> dict:
@@ -194,23 +210,45 @@ def main() -> int:
 
     # ---- --show
     if args.show:
-        if not base:
-            print("REST 不可达，读不到配置。")
-            return 4
-        cfg = rest_get_config(base)
-        print(json.dumps(cfg.get("api"), ensure_ascii=False, indent=2))
-        print(f"\nbase: {base}")
-        print(f"mcp 端点: {'可用' if gc.discover()['url'] else '不可用'}")
+        if base:
+            cfg = rest_get_config(base)
+            print(json.dumps(cfg.get("api"), ensure_ascii=False, indent=2))
+            print(f"\nbase: {base}")
+        else:
+            print("REST 不可达，改从配置文件读（只读，不修改）。")
+            for key in ("hive", "db"):
+                p = info.get(key)
+                if not p:
+                    continue
+                try:
+                    raw = Path(p).read_bytes()[:8 << 20]
+                except OSError as e:
+                    print(f"· {key}: 读取失败 {e}")
+                    continue
+                m = re.search(rb'"api":\{[^}]*\}', raw)
+                if m:
+                    print(f"· {key}: {m.group(0).decode('utf-8', 'replace')}")
+                else:
+                    print(f"· {key}: 没找到 api 段")
+        print(f"\nmcp 端点: {'可用' if gc.discover()['url'] else '不可用'}")
         return 0
 
     want_enable = not args.off
+    # 注意：**不要**在这里写死 token=""。用户的 api.token 是他自己设的
+    # 访问凭据，覆盖成空等于把鉴权关掉，是实打实的安全退化。token 只在
+    # 首次创建（原本就没有）时补空串。
     target = {
         "enable": want_enable,
         "mcpEnable": want_enable,
         "network": "tcp",
         "address": f"127.0.0.1:{args.port}",
-        "token": "",
     }
+
+    # ---- 端口冲突预检：改成别人占用的端口会让 Gopeed 重启后监听失败
+    if want_enable and port_taken(args.port):
+        print(f"端口 {args.port} 已被其它进程占用，改过去会导致 Gopeed 起不来。")
+        print("换一个：python scripts/gopeed_enable_api.py --port 19999 --restart")
+        return 5
 
     # ---- 路线 A：REST 可写（首选）
     if base:
@@ -223,11 +261,13 @@ def main() -> int:
         if not changed:
             print("配置已是目标状态，无需修改。")
         else:
-            cfg["api"] = {**cur, **target}
+            merged = {**cur, **target}
+            merged.setdefault("token", "")
+            cfg["api"] = merged
             try:
                 rest_put_config(base, cfg)
                 print(f"已写入: {json.dumps(cfg['api'], ensure_ascii=False)}")
-            except Exception as e:
+            except (urllib.error.URLError, OSError, RuntimeError) as e:
                 print(f"写入失败: {e}")
                 return 4
 
@@ -236,7 +276,7 @@ def main() -> int:
             try:
                 after = rest_get_config(base).get("api") or {}
                 print(f"确认 api: {json.dumps(after, ensure_ascii=False)}")
-            except Exception:
+            except (urllib.error.URLError, OSError, RuntimeError):
                 print("（写后重读失败，端口可能已切换）")
 
     # ---- 路线 B：REST 不可达 → 改文件
@@ -246,12 +286,12 @@ def main() -> int:
         if info.get("hive"):
             try:
                 print("· " + _patch_hive(Path(info["hive"]), args.port))
-            except Exception as e:
+            except (OSError, RuntimeError) as e:
                 print(f"· hive 修补失败: {e}")
         if info.get("db"):
             try:
                 print("· " + _patch_db(Path(info["db"]), args.port))
-            except Exception as e:
+            except (OSError, RuntimeError) as e:
                 print(f"· db 修补失败: {e}")
 
     # ---- 重启让配置生效

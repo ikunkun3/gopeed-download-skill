@@ -64,12 +64,112 @@ def report(info: dict, running: bool, pid: int | None, disc: dict) -> dict:
     }
 
 
+def _apply_exe_arg(info: dict, exe: str) -> dict:
+    """`--exe` 既接受可执行文件，也接受安装目录。
+
+    用户手上通常只有「我装在 D:\\Tools\\gopeed」这个信息，逼他补上
+    `\\gopeed.exe` 是多余摩擦；而传目录时旧代码直接判 `is_file()` 失败，
+    静默退回自动探测，看起来像 `--exe` 没生效。
+    """
+    p = Path(exe).expanduser()
+    if p.is_dir():
+        for n in gc._exe_names():
+            cand = p / n
+            if cand.is_file():
+                p = cand
+                break
+    if not p.is_file():
+        return info
+
+    home = p.parent
+    info.update({
+        "found": True, "home": str(home), "exe": str(p),
+        "storage": str(home / "storage") if (home / "storage").is_dir() else None,
+        "source": "cli-arg",
+    })
+    if info["storage"]:
+        hive = home / "storage" / "database.hive"
+        db = home / "storage" / "gopeed.db"
+        info["hive"] = str(hive) if hive.is_file() else None
+        info["db"] = str(db) if db.is_file() else None
+    return info
+
+
+def _auto_enable(info: dict, args) -> bool:
+    """进程内直接开 API/MCP，不 subprocess 另一个脚本。
+
+    旧版只打印「请跑 gopeed_enable_api.py --restart」，多一步人工。
+    这里直接复用同一套 REST 逻辑：开开关 → 必要时重启 → 重新探测。
+    """
+    import urllib.error
+    import urllib.request
+
+    port = args.port
+
+    def base_candidates() -> list[str]:
+        out = [f"http://127.0.0.1:{p}" for p in gc.listening_ports()]
+        out.append(f"http://127.0.0.1:{port}")
+        return out
+
+    def reachable() -> str | None:
+        for b in base_candidates():
+            try:
+                with urllib.request.urlopen(b + "/api/v1/info", timeout=2) as r:
+                    if r.status == 200:
+                        return b
+            except (urllib.error.URLError, OSError):
+                continue
+        return None
+
+    base = reachable()
+    if base:
+        try:
+            with urllib.request.urlopen(base + "/api/v1/config", timeout=8) as r:
+                cfg = json.loads(r.read().decode("utf-8"))["data"]
+            cur = cfg.get("api") or {}
+            merged = {**cur, "enable": True, "mcpEnable": True,
+                      "network": "tcp", "address": f"127.0.0.1:{port}"}
+            merged.setdefault("token", "")
+            cfg["api"] = merged
+            req = urllib.request.Request(
+                base + "/api/v1/config",
+                data=json.dumps(cfg, ensure_ascii=False).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="PUT")
+            with urllib.request.urlopen(req, timeout=15) as r:
+                json.loads(r.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, KeyError, ValueError):
+            base = None
+
+    # 文件层兜底：REST 完全不通时至少把端口固定下来，重启后才可能起来
+    if not base:
+        try:
+            import gopeed_enable_api as ea
+            if info.get("hive"):
+                ea._patch_hive(Path(info["hive"]), port)
+            if info.get("db"):
+                ea._patch_db(Path(info["db"]), port)
+        except (ImportError, OSError, RuntimeError):
+            pass
+
+    # 配置写入后必须重启才重建监听
+    gc.stop()
+    time.sleep(1.5)
+    if not gc.start(info.get("exe"), wait=30):
+        return False
+    time.sleep(2.0)
+    return bool(gc.discover(force=True)["url"])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="gopeed_bootstrap")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-start", action="store_true", help="只诊断，不拉起进程")
-    ap.add_argument("--exe", help="直接指定 gopeed 可执行文件路径")
+    ap.add_argument("--exe", help="gopeed 可执行文件**或安装目录**")
     ap.add_argument("--wait", type=float, default=25.0, help="等启动的秒数")
+    ap.add_argument("--auto-enable", action="store_true",
+                    help="端点不可用时自动开 API/MCP 并重启（默认只给指引）")
+    ap.add_argument("--port", type=int, default=9999, help="--auto-enable 时用的端口")
+    ap.add_argument("--version", action="version", version=f"gopeed-skill {gc.version()}")
     args = ap.parse_args()
 
     say = (lambda *a: None) if args.json else print
@@ -77,19 +177,9 @@ def main() -> int:
     # ---- 1. 定位
     info = gc.locate()
     if args.exe:
-        p = Path(args.exe).expanduser()
-        if p.is_file():
-            home = p.parent
-            info.update({
-                "found": True, "home": str(home), "exe": str(p),
-                "storage": str(home / "storage") if (home / "storage").is_dir() else None,
-                "source": "cli-arg",
-            })
-            if info["storage"]:
-                hive = home / "storage" / "database.hive"
-                db = home / "storage" / "gopeed.db"
-                info["hive"] = str(hive) if hive.is_file() else None
-                info["db"] = str(db) if db.is_file() else None
+        info = _apply_exe_arg(info, args.exe)
+        if info["source"] != "cli-arg":
+            say(f"[warn] --exe 指向的路径不是 Gopeed：{args.exe}（继续用自动探测结果）")
 
     if not info["found"]:
         if args.json:
@@ -147,10 +237,31 @@ def main() -> int:
 
     # ---- 4. 在跑但没端点：区分「没开 API」和「开了但端口不通」
     say(f"探测过端口 {disc['tried']}，都不应答。")
+
+    # 4a. 先试自动开启 —— 用户要的是「自己开起来」，不是「告诉我怎么开」
+    if args.auto_enable:
+        say("自动开启 API/MCP …")
+        if _auto_enable(info, args):
+            disc = gc.discover(force=True)
+            if disc["url"]:
+                si = disc["serverInfo"]
+                say(f"MCP      : {disc['url']}   "
+                    f"{si.get('name')} {si.get('version')}")
+                say("\n可用。下一步：")
+                say('  python scripts/gopeed_dl.py create "<URL>" --path "D:\\Downloads"')
+                if args.json:
+                    print(json.dumps({"ok": True, **report(info, gc.is_running(),
+                                                          gc.pid_of(), disc)},
+                                     ensure_ascii=False))
+                return 0
+        say("自动开启没成功，退回手工指引。")
+
     if not ports:
         say("\nGopeed 进程活着但一个端口都没监听 —— API/MCP 没启用。")
         say("自动开启：")
         say("  python scripts/gopeed_enable_api.py --restart")
+        say("或一条命令搞定：")
+        say("  python scripts/gopeed_bootstrap.py --auto-enable")
         rc = 2
     else:
         say(f"\n有监听端口 {ports}，但 /mcp 不应答。可能是：")
